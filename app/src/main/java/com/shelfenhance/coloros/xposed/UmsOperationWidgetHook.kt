@@ -16,14 +16,18 @@ import io.github.libxposed.api.XposedInterface
 import com.shelfenhance.coloros.config.ModuleConfig
 import com.shelfenhance.coloros.config.ModuleSettings
 import com.shelfenhance.coloros.config.RemoteConfigReader
+import com.shelfenhance.coloros.core.ResyncCoalescer
+import com.shelfenhance.coloros.core.WidgetFilterPolicy
 import com.shelfenhance.coloros.core.WidgetSpecMapper
 import java.lang.ref.WeakReference
 import java.lang.reflect.Constructor
 import java.lang.reflect.Field
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import java.util.concurrent.locks.ReentrantLock
@@ -49,9 +53,17 @@ object UmsOperationWidgetHook {
     private val receiverRegistered = AtomicBoolean(false)
     private val prefListenerRegistered = AtomicBoolean(false)
     private val latestRepoRef = AtomicReference<WeakReference<Any>?>(null)
-    private val reloadExecutor = Executors.newSingleThreadExecutor { runnable ->
+    private val reloadExecutor: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { runnable ->
         Thread(runnable, "OplusWidgetReload").apply { isDaemon = true }
     }
+
+    @Volatile
+    private var resyncCoalescer: ResyncCoalescer? = null
+
+    private val poFieldCache = ConcurrentHashMap<Class<*>, Field>()
+    private val poFieldMissing = ConcurrentHashMap.newKeySet<Class<*>>()
+    private val noArgMethodCache = ConcurrentHashMap<Pair<Class<*>, String>, Method>()
+    private val missingNoArgMethods = ConcurrentHashMap.newKeySet<Pair<Class<*>, String>>()
 
     @Volatile
     private var officialOnlyCache: List<Any>? = null
@@ -186,6 +198,18 @@ object UmsOperationWidgetHook {
 
         val emitInvoker = module.getInvoker(emitMethod).setType(XposedInterface.Invoker.Type.ORIGIN)
         val syncInvoker = module.getInvoker(syncMethod).setType(XposedInterface.Invoker.Type.Chain.FULL)
+        resyncCoalescer = ResyncCoalescer(reloadExecutor, ResyncCoalescer.DEFAULT_DELAY_MS) { reason ->
+            val repo = latestRepoRef.get()?.get()
+            if (repo == null) {
+                module.log(Log.INFO, TAG, "$reason fired, but repo ref is null")
+                return@ResyncCoalescer
+            }
+            try {
+                syncInvoker.invoke(null, repo, true, 1)
+            } catch (t: Throwable) {
+                module.log(Log.ERROR, TAG, "$reason invoke error: ${t.message}", t)
+            }
+        }
 
         module.hook(emitMethod)
             .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
@@ -205,9 +229,9 @@ object UmsOperationWidgetHook {
 
                 val context = resolveRepoContext(repo, contextField)
                 if (context != null) {
-                    registerReloadReceiverOnce(module, context, syncInvoker)
+                    registerReloadReceiverOnce(module, context)
                 }
-                registerPrefListenerOnce(module, syncInvoker)
+                registerPrefListenerOnce(module)
 
                 syncLock.lock()
                 try {
@@ -318,30 +342,23 @@ object UmsOperationWidgetHook {
 
     private fun triggerAsyncResync(
         module: XposedInterface,
-        syncInvoker: XposedInterface.Invoker<*, Method>,
         reason: String
     ) {
-        val repo = latestRepoRef.get()?.get() ?: run {
+        if (latestRepoRef.get()?.get() == null) {
             module.log(Log.INFO, TAG, "$reason received, but repo ref is null")
             return
         }
-        module.log(Log.INFO, TAG, "$reason received, triggering re-sync")
-        reloadExecutor.execute {
-            try {
-                syncInvoker.invoke(null, repo, true, 1)
-            } catch (t: Throwable) {
-                module.log(Log.ERROR, TAG, "$reason invoke error: ${t.message}", t)
-            }
-        }
+        val coalescer = resyncCoalescer ?: return
+        module.log(Log.INFO, TAG, "$reason received, scheduling coalesced re-sync")
+        coalescer.schedule(reason)
     }
 
     private fun registerPrefListenerOnce(
-        module: XposedInterface,
-        syncInvoker: XposedInterface.Invoker<*, Method>
+        module: XposedInterface
     ) {
         if (!prefListenerRegistered.compareAndSet(false, true)) return
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            triggerAsyncResync(module, syncInvoker, "RemotePreferences changed ($key)")
+            triggerAsyncResync(module, "RemotePreferences changed ($key)")
         }
         prefChangeListener = listener
         RemoteConfigReader.registerChangeListener(listener)
@@ -350,8 +367,7 @@ object UmsOperationWidgetHook {
 
     private fun registerReloadReceiverOnce(
         module: XposedInterface,
-        context: Context,
-        syncInvoker: XposedInterface.Invoker<*, Method>
+        context: Context
     ) {
         if (!receiverRegistered.compareAndSet(false, true)) return
         try {
@@ -360,7 +376,7 @@ object UmsOperationWidgetHook {
             val receiver = object : BroadcastReceiver() {
                 override fun onReceive(ctx: Context?, intent: Intent?) {
                     if (intent?.action != ModuleConfig.ACTION_RELOAD_WIDGETS) return
-                    triggerAsyncResync(module, syncInvoker, "reload broadcast")
+                    triggerAsyncResync(module, "reload broadcast")
                 }
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -423,10 +439,7 @@ object UmsOperationWidgetHook {
             val pkg = provider.packageName
             val cls = provider.className
 
-            if (pkg == ModuleConfig.TARGET_ASSISTANT_PACKAGE ||
-                pkg == ModuleConfig.TARGET_UMS_PACKAGE ||
-                pkg == ModuleConfig.MODULE_PACKAGE
-            ) {
+            if (WidgetFilterPolicy.isInternalPackage(pkg)) {
                 continue
             }
             if (settings.excludedPackages.contains(pkg)) {
@@ -453,7 +466,15 @@ object UmsOperationWidgetHook {
                 (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0 ||
                     (appInfo.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
                 )
-            if (isSystem && !settings.includeSystem) {
+            if (!WidgetFilterPolicy.shouldInject(
+                    packageName = pkg,
+                    isSystem = isSystem,
+                    isHidden = isHidden,
+                    includeSystem = settings.includeSystem,
+                    includeHidden = settings.includeHidden,
+                    excludedPackages = settings.excludedPackages
+                )
+            ) {
                 continue
             }
 
@@ -625,21 +646,28 @@ object UmsOperationWidgetHook {
     }
 
     private fun computeFingerprint(items: List<Any>): String {
-        val sb = StringBuilder(items.size * 64)
+        val entries = ArrayList<WidgetSpecMapper.WidgetFingerprintEntry>(items.size)
         for (item in items) {
             val po = extractPo(item, null) ?: continue
-            sb.append(invokeIntGetter(po, "getType")).append('|')
-                .append(invokeIntGetter(po, "getGroupId")).append('|')
-                .append(invokeStringGetter(po, "getName")).append('|')
-                .append(invokeStringGetter(po, "getPreview")).append('|')
-                .append(invokeIntGetter(po, "getSize")).append('|')
-                .append(invokeStringGetter(po, "getPackageName")).append('|')
-                .append(invokeStringGetter(po, "getComponentName")).append('|')
-                .append(invokeIntGetter(po, "getMinWidth")).append('|')
-                .append(invokeIntGetter(po, "getMinHeight")).append('|')
-                .append(invokeIntGetter(po, "getCardCfgType")).append(';')
+            entries.add(
+                WidgetSpecMapper.WidgetFingerprintEntry(
+                    type = invokeIntGetter(po, "getType"),
+                    groupId = invokeIntGetter(po, "getGroupId"),
+                    groupIcon = invokeStringGetter(po, "getGroupIcon"),
+                    name = invokeStringGetter(po, "getName"),
+                    desc = invokeStringGetter(po, "getDesc"),
+                    preview = invokeStringGetter(po, "getPreview"),
+                    size = invokeIntGetter(po, "getSize"),
+                    packageName = invokeStringGetter(po, "getPackageName"),
+                    componentName = invokeStringGetter(po, "getComponentName"),
+                    minWidth = invokeIntGetter(po, "getMinWidth"),
+                    minHeight = invokeIntGetter(po, "getMinHeight"),
+                    resizable = invokeBooleanGetter(po, "getResizable", "isResizable"),
+                    cardCfgType = invokeIntGetter(po, "getCardCfgType")
+                )
+            )
         }
-        return sb.toString()
+        return WidgetSpecMapper.computeFingerprint(entries)
     }
 
     private fun findPoConstructor(poClass: Class<*>): Constructor<*>? {
@@ -765,33 +793,81 @@ object UmsOperationWidgetHook {
     }
 
     private fun extractPo(wrapper: Any, poClass: Class<*>?): Any? {
-        for (field in wrapper.javaClass.declaredFields) {
-            if (poClass == null) {
-                if (field.type.name == PO_CLASS) {
-                    field.isAccessible = true
-                    return field.get(wrapper)
-                }
-            } else if (field.type == poClass) {
-                field.isAccessible = true
-                return field.get(wrapper)
+        val wrapperClass = wrapper.javaClass
+        poFieldCache[wrapperClass]?.let { cached ->
+            return try {
+                cached.get(wrapper)
+            } catch (_: Throwable) {
+                null
             }
         }
+        if (poFieldMissing.contains(wrapperClass)) return null
+
+        val found = wrapperClass.declaredFields.firstOrNull { field ->
+            if (poClass == null) {
+                field.type.name == PO_CLASS
+            } else {
+                field.type == poClass
+            }
+        }?.apply { isAccessible = true }
+
+        if (found != null) {
+            poFieldCache.putIfAbsent(wrapperClass, found)
+            return try {
+                found.get(wrapper)
+            } catch (_: Throwable) {
+                null
+            }
+        }
+        poFieldMissing.add(wrapperClass)
         return null
     }
 
+    private fun findNoArgMethod(clazz: Class<*>, methodName: String): Method? {
+        val key = clazz to methodName
+        noArgMethodCache[key]?.let { return it }
+        if (missingNoArgMethods.contains(key)) return null
+        val found = try {
+            clazz.getMethod(methodName)
+        } catch (_: NoSuchMethodException) {
+            null
+        }
+        if (found != null) {
+            noArgMethodCache.putIfAbsent(key, found)
+        } else {
+            missingNoArgMethods.add(key)
+        }
+        return found
+    }
+
     private fun invokeStringGetter(target: Any, methodName: String): String {
+        val method = findNoArgMethod(target.javaClass, methodName) ?: return ""
         return try {
-            (target.javaClass.getMethod(methodName).invoke(target) as? String).orEmpty()
+            (method.invoke(target) as? String).orEmpty()
         } catch (_: Throwable) {
             ""
         }
     }
 
     private fun invokeIntGetter(target: Any, methodName: String): Int {
+        val method = findNoArgMethod(target.javaClass, methodName) ?: return 0
         return try {
-            (target.javaClass.getMethod(methodName).invoke(target) as? Int) ?: 0
+            (method.invoke(target) as? Int) ?: 0
         } catch (_: Throwable) {
             0
         }
+    }
+
+    private fun invokeBooleanGetter(target: Any, vararg methodNames: String): Boolean {
+        val clazz = target.javaClass
+        for (name in methodNames) {
+            val method = findNoArgMethod(clazz, name) ?: continue
+            return try {
+                (method.invoke(target) as? Boolean) ?: false
+            } catch (_: Throwable) {
+                false
+            }
+        }
+        return false
     }
 }

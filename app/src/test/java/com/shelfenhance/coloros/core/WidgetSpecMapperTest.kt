@@ -168,4 +168,28 @@ class WidgetSpecMapperTest {
         assertNull(WidgetSpecMapper.parseAndroidResourceUrl("android.resource://com.example.app/a/b/c"))
         assertNull(WidgetSpecMapper.parseAndroidResourceUrl("android.resource://com.example.app/mipmap//ic_launcher"))
     }
+
+    @Test
+    fun `computeFingerprint detects groupIcon desc and resizable changes`() {
+        val base = WidgetSpecMapper.WidgetFingerprintEntry(
+            type = 810_000_001,
+            groupId = 81_000_001,
+            groupIcon = "@100",
+            name = "时钟 (4×2)",
+            desc = "@200",
+            preview = "@300",
+            size = WidgetSpecMapper.SIZE_4X2,
+            packageName = "com.example.clock",
+            componentName = "com.example.clock.Widget",
+            minWidth = 250,
+            minHeight = 110,
+            resizable = true,
+            cardCfgType = 101
+        )
+        val baseFp = WidgetSpecMapper.computeFingerprint(listOf(base))
+        assertEquals(baseFp, WidgetSpecMapper.computeFingerprint(listOf(base.copy())))
+        assertNotEquals(baseFp, WidgetSpecMapper.computeFingerprint(listOf(base.copy(groupIcon = "@101"))))
+        assertNotEquals(baseFp, WidgetSpecMapper.computeFingerprint(listOf(base.copy(desc = "@201"))))
+        assertNotEquals(baseFp, WidgetSpecMapper.computeFingerprint(listOf(base.copy(resizable = false))))
+    }
 }

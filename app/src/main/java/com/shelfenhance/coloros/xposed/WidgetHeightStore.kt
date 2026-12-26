@@ -3,8 +3,8 @@ package com.shelfenhance.coloros.xposed
 import android.content.Context
 import android.content.SharedPreferences
 import android.content.res.Resources
+import com.shelfenhance.coloros.core.WidgetHeightMath
 import java.util.concurrent.ConcurrentHashMap
-import kotlin.math.roundToInt
 
 object WidgetHeightStore {
     private const val PREFS_NAME = "oplus_native_widget_heights"
@@ -14,14 +14,14 @@ object WidgetHeightStore {
     private var prefs: SharedPreferences? = null
 
     @Volatile
-    private var density: Float = 0f
+    private var appContext: Context? = null
 
     private val heightCacheDp = ConcurrentHashMap<Int, Int>()
     private val defaultHeightCachePx = ConcurrentHashMap<Int, Int>()
 
     fun init(context: Context) {
         val appCtx = context.applicationContext ?: context
-        density = appCtx.resources.displayMetrics.density
+        appContext = appCtx
         if (prefs != null) return
         synchronized(this) {
             if (prefs != null) return
@@ -43,7 +43,7 @@ object WidgetHeightStore {
 
     fun setHeightDp(appWidgetId: Int, heightDp: Int) {
         if (appWidgetId <= 0) return
-        val clamped = heightDp.coerceIn(80, 640)
+        val clamped = WidgetHeightMath.clampHeightDp(heightDp)
         heightCacheDp[appWidgetId] = clamped
         prefs?.edit()?.putInt("$KEY_PREFIX$appWidgetId", clamped)?.apply()
     }
@@ -66,16 +66,20 @@ object WidgetHeightStore {
     }
 
     fun currentDensity(): Float {
-        val d = density
-        return if (d > 0f) d else Resources.getSystem().displayMetrics.density.coerceAtLeast(1f)
+        val ctxDensity = try {
+            appContext?.resources?.displayMetrics?.density ?: 0f
+        } catch (_: Throwable) {
+            0f
+        }
+        if (ctxDensity > 0f) return ctxDensity
+        return Resources.getSystem().displayMetrics.density.coerceAtLeast(1f)
     }
 
     fun dpToPx(dp: Int): Int {
-        return (dp * currentDensity()).roundToInt().coerceAtLeast(1)
+        return WidgetHeightMath.dpToPx(dp, currentDensity())
     }
 
     fun pxToDp(px: Int): Int {
-        if (px <= 0) return 0
-        return (px / currentDensity()).roundToInt().coerceAtLeast(1)
+        return WidgetHeightMath.pxToDp(px, currentDensity())
     }
 }

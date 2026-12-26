@@ -43,6 +43,7 @@ import java.lang.reflect.Constructor
 import java.lang.reflect.Field
 import java.lang.reflect.Method
 import java.lang.reflect.Modifier
+import java.util.concurrent.ConcurrentHashMap
 
 object AssistantScreenHook {
     private const val TAG = "OplusAssistantWidgets-AS"
@@ -74,6 +75,14 @@ object AssistantScreenHook {
     }
 
     private val glideResourceActionCache = LruCache<String, GlideResourceAction>(512)
+    private val noArgMethodCache = ConcurrentHashMap<Pair<Class<*>, String>, Method>()
+    private val missingNoArgMethods = ConcurrentHashMap.newKeySet<Pair<Class<*>, String>>()
+    private val oneIntMethodCache = ConcurrentHashMap<Pair<Class<*>, String>, Method>()
+    private val missingOneIntMethods = ConcurrentHashMap.newKeySet<Pair<Class<*>, String>>()
+    private val hostViewHeightFieldCache = ConcurrentHashMap<Class<*>, Field>()
+    private val hostViewHeightFieldMissing = ConcurrentHashMap.newKeySet<Class<*>>()
+    private val hostViewWidthFieldCache = ConcurrentHashMap<Class<*>, Field>()
+    private val hostViewWidthFieldMissing = ConcurrentHashMap.newKeySet<Class<*>>()
 
     private const val MIN_HEIGHT_DP = 80
     private const val MAX_HEIGHT_DP = 640
@@ -167,6 +176,7 @@ object AssistantScreenHook {
                 .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
                 .intercept { chain ->
                     val original = chain.proceed()
+                    if (!RemoteConfigReader.read().enabled) return@intercept original
                     val cardInfo = chain.thisObject ?: return@intercept original
                     val category = invokeInt(cardInfo, "getCardCategory")
                     if (category != 5) return@intercept original
@@ -201,6 +211,7 @@ object AssistantScreenHook {
                     val view = chain.thisObject as? AppWidgetHostView ?: return@intercept chain.proceed()
                     val widgetId = view.appWidgetId
                     if (widgetId <= 0) return@intercept chain.proceed()
+                    if (!RemoteConfigReader.read().enabled) return@intercept chain.proceed()
 
                     val customDp = WidgetHeightStore.getHeightDp(widgetId) ?: return@intercept chain.proceed()
                     val customPx = WidgetHeightStore.dpToPx(customDp)
@@ -225,30 +236,38 @@ object AssistantScreenHook {
     }
 
     private fun findHostViewHeightField(hostViewClass: Class<*>): Field? {
+        hostViewHeightFieldCache[hostViewClass]?.let { return it }
+        if (hostViewHeightFieldMissing.contains(hostViewClass)) return null
         for (name in listOf("u", "f39231u")) {
             try {
                 val f = hostViewClass.getDeclaredField(name)
                 if (f.type == Int::class.javaPrimitiveType) {
                     f.isAccessible = true
+                    hostViewHeightFieldCache.putIfAbsent(hostViewClass, f)
                     return f
                 }
             } catch (_: NoSuchFieldException) {
             }
         }
+        hostViewHeightFieldMissing.add(hostViewClass)
         return null
     }
 
     private fun findHostViewWidthField(hostViewClass: Class<*>): Field? {
+        hostViewWidthFieldCache[hostViewClass]?.let { return it }
+        if (hostViewWidthFieldMissing.contains(hostViewClass)) return null
         for (name in listOf("t", "f39230t")) {
             try {
                 val f = hostViewClass.getDeclaredField(name)
                 if (f.type == Int::class.javaPrimitiveType) {
                     f.isAccessible = true
+                    hostViewWidthFieldCache.putIfAbsent(hostViewClass, f)
                     return f
                 }
             } catch (_: NoSuchFieldException) {
             }
         }
+        hostViewWidthFieldMissing.add(hostViewClass)
         return null
     }
 
@@ -872,8 +891,8 @@ object AssistantScreenHook {
             .setTitle("调整小部件高度")
             .setView(root)
             .setPositiveButton("应用") { _, _ ->
-                applyWidgetHeight(module, containerView, cardInfo, widgetId, WidgetHeightStore.dpToPx(selectedDp))
                 WidgetHeightStore.setHeightDp(widgetId, selectedDp)
+                applyWidgetHeight(module, containerView, cardInfo, widgetId, WidgetHeightStore.dpToPx(selectedDp))
             }
             .setNeutralButton("恢复默认") { _, _ ->
                 val defaultPx = WidgetHeightStore.getDefaultHeightPx(widgetId)
@@ -896,8 +915,8 @@ object AssistantScreenHook {
         newHeightPx: Int
     ) {
         try {
-            val setHeight = cardInfo.javaClass.getMethod("setHeight", Int::class.javaPrimitiveType)
-            setHeight.invoke(cardInfo, newHeightPx)
+            val setHeight = findOneIntMethod(cardInfo.javaClass, "setHeight")
+            setHeight?.invoke(cardInfo, newHeightPx)
         } catch (_: Throwable) {
         }
 
@@ -1249,25 +1268,62 @@ object AssistantScreenHook {
         ).toInt()
     }
 
+    private fun findNoArgMethod(clazz: Class<*>, methodName: String): Method? {
+        val key = clazz to methodName
+        noArgMethodCache[key]?.let { return it }
+        if (missingNoArgMethods.contains(key)) return null
+        val found = try {
+            clazz.getMethod(methodName)
+        } catch (_: NoSuchMethodException) {
+            null
+        }
+        if (found != null) {
+            noArgMethodCache.putIfAbsent(key, found)
+        } else {
+            missingNoArgMethods.add(key)
+        }
+        return found
+    }
+
+    private fun findOneIntMethod(clazz: Class<*>, methodName: String): Method? {
+        val key = clazz to methodName
+        oneIntMethodCache[key]?.let { return it }
+        if (missingOneIntMethods.contains(key)) return null
+        val found = try {
+            clazz.getMethod(methodName, Int::class.javaPrimitiveType)
+        } catch (_: NoSuchMethodException) {
+            null
+        }
+        if (found != null) {
+            oneIntMethodCache.putIfAbsent(key, found)
+        } else {
+            missingOneIntMethods.add(key)
+        }
+        return found
+    }
+
     private fun invokeInt(target: Any, methodName: String): Int {
+        val method = findNoArgMethod(target.javaClass, methodName) ?: return 0
         return try {
-            (target.javaClass.getMethod(methodName).invoke(target) as? Int) ?: 0
+            (method.invoke(target) as? Int) ?: 0
         } catch (_: Throwable) {
             0
         }
     }
 
     private fun invokeString(target: Any, methodName: String): String {
+        val method = findNoArgMethod(target.javaClass, methodName) ?: return ""
         return try {
-            (target.javaClass.getMethod(methodName).invoke(target) as? String).orEmpty()
+            (method.invoke(target) as? String).orEmpty()
         } catch (_: Throwable) {
             ""
         }
     }
 
     private fun invokeAny(target: Any, methodName: String): Any? {
+        val method = findNoArgMethod(target.javaClass, methodName) ?: return null
         return try {
-            target.javaClass.getMethod(methodName).invoke(target)
+            method.invoke(target)
         } catch (_: Throwable) {
             null
         }
