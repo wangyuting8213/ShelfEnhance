@@ -35,13 +35,13 @@ class HookEntry : XposedModule() {
             ModuleConfig.TARGET_UMS_PACKAGE -> {
                 RemoteConfigReader.init(this)
                 log(Log.INFO, TAG, "installing UMS hook in $processName")
-                UmsOperationWidgetHook.install(this, param.classLoader, processName)
+                UmsOperationWidgetHook.install(this, param.classLoader, processName, param.applicationInfo)
             }
 
             ModuleConfig.TARGET_ASSISTANT_PACKAGE -> {
                 RemoteConfigReader.init(this)
                 log(Log.INFO, TAG, "installing AssistantScreen hook in $processName")
-                AssistantScreenHook.install(this, param.classLoader, processName)
+                AssistantScreenHook.install(this, param.classLoader, processName, param.applicationInfo)
             }
 
             else -> {

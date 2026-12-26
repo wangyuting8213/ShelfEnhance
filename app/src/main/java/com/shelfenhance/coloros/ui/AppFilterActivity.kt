@@ -14,6 +14,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -68,7 +69,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -84,11 +87,11 @@ import io.github.libxposed.service.XposedService
 import kotlinx.coroutines.launch
 import java.util.concurrent.Executors
 
-private enum class AppFilterMode(val label: String) {
-    ALL("全部"),
-    USER("用户应用"),
-    SYSTEM("系统应用"),
-    EXCLUDED("已屏蔽")
+private enum class AppFilterMode(@StringRes val labelRes: Int) {
+    ALL(R.string.filter_mode_all),
+    USER(R.string.filter_mode_user),
+    SYSTEM(R.string.filter_mode_system),
+    EXCLUDED(R.string.filter_mode_excluded)
 }
 
 private data class AppWidgetGroupUi(
@@ -300,6 +303,7 @@ private fun AppFilterScreen(
     onBatchSet: (Set<String>, Boolean) -> Unit
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
 
@@ -362,7 +366,7 @@ private fun AppFilterScreen(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 painter = painterResource(id = R.drawable.ic_arrow_back),
-                                contentDescription = "返回",
+                                contentDescription = stringResource(R.string.cd_back),
                                 tint = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -372,12 +376,16 @@ private fun AppFilterScreen(
                 title = {
                     Column(modifier = Modifier.padding(start = 6.dp)) {
                         Text(
-                            text = "应用过滤",
+                            text = stringResource(R.string.filter_title),
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = if (loaded) "已启用 $enabledTotal / ${eligibleGroups.size} 个应用" else "正在扫描本机原生小部件…",
+                            text = if (loaded) {
+                                stringResource(R.string.filter_subtitle_loaded, enabledTotal, eligibleGroups.size)
+                            } else {
+                                stringResource(R.string.filter_scanning)
+                            },
                             style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -416,7 +424,7 @@ private fun AppFilterScreen(
                     Box(modifier = Modifier.weight(1f)) {
                         if (searchQuery.isEmpty()) {
                             Text(
-                                text = "搜索应用名称或包名…",
+                                text = stringResource(R.string.filter_search_placeholder),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -442,7 +450,7 @@ private fun AppFilterScreen(
                         ) {
                             Icon(
                                 painter = painterResource(id = R.drawable.ic_close),
-                                contentDescription = "清空",
+                                contentDescription = stringResource(R.string.cd_clear),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -473,7 +481,7 @@ private fun AppFilterScreen(
                         }
                     ) {
                         Text(
-                            text = mode.label,
+                            text = stringResource(mode.labelRes),
                             style = MaterialTheme.typography.labelLarge,
                             color = if (selected) {
                                 MaterialTheme.colorScheme.onSecondaryContainer
@@ -494,7 +502,7 @@ private fun AppFilterScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "开启 = 显示在负一屏",
+                    text = stringResource(R.string.filter_hint_enabled_means_visible),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f)
@@ -506,14 +514,16 @@ private fun AppFilterScreen(
                             val target = visible.map { it.packageName }.toSet()
                             onBatchSet(target, true)
                             scope.launch {
-                                snackbarHostState.showSnackbar("已开启当前列表全部 ${target.size} 个应用")
+                                snackbarHostState.showSnackbar(
+                                    context.getString(R.string.snackbar_batch_enabled, target.size)
+                                )
                             }
                         },
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.secondaryContainer
                 ) {
                     Text(
-                        text = "全部开启",
+                        text = stringResource(R.string.filter_batch_enable_all),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -527,14 +537,16 @@ private fun AppFilterScreen(
                             val target = visible.map { it.packageName }.toSet()
                             onBatchSet(target, false)
                             scope.launch {
-                                snackbarHostState.showSnackbar("已关闭当前列表全部 ${target.size} 个应用")
+                                snackbarHostState.showSnackbar(
+                                    context.getString(R.string.snackbar_batch_disabled, target.size)
+                                )
                             }
                         },
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh
                 ) {
                     Text(
-                        text = "全部关闭",
+                        text = stringResource(R.string.filter_batch_disable_all),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -558,7 +570,7 @@ private fun AppFilterScreen(
                         ) {
                             CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                             Text(
-                                text = "正在扫描本机原生小部件…",
+                                text = stringResource(R.string.filter_scanning),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -573,14 +585,14 @@ private fun AppFilterScreen(
                             .weight(1f),
                         contentAlignment = Alignment.Center
                     ) {
-                        val emptyText = when {
+                        val emptyTextRes = when {
                             filterMode == AppFilterMode.SYSTEM && !includeSystem ->
-                                "已在主页关闭「包含系统应用小组件」"
-                            eligibleGroups.isEmpty() -> "未检测到可用小部件应用"
-                            else -> "没有匹配的应用"
+                                R.string.filter_empty_system_disabled
+                            eligibleGroups.isEmpty() -> R.string.filter_empty_no_apps
+                            else -> R.string.filter_empty_no_match
                         }
                         Text(
-                            text = emptyText,
+                            text = stringResource(emptyTextRes),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -661,7 +673,10 @@ private fun AppFilterScreen(
                                                 color = MaterialTheme.colorScheme.primaryContainer
                                             ) {
                                                 Text(
-                                                    text = "${group.effectiveWidgetCount(includeHidden)} 个小部件",
+                                                    text = stringResource(
+                                                        R.string.filter_widget_count_badge,
+                                                        group.effectiveWidgetCount(includeHidden)
+                                                    ),
                                                     style = MaterialTheme.typography.labelSmall.copy(
                                                         fontFeatureSettings = "tnum"
                                                     ),
@@ -675,7 +690,7 @@ private fun AppFilterScreen(
                                                     color = MaterialTheme.colorScheme.tertiaryContainer
                                                 ) {
                                                     Text(
-                                                        text = "系统",
+                                                        text = stringResource(R.string.filter_system_badge),
                                                         style = MaterialTheme.typography.labelSmall,
                                                         color = MaterialTheme.colorScheme.onTertiaryContainer,
                                                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.5.dp)

@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
@@ -100,6 +101,7 @@ data class ModuleSettingsUiState(
 )
 
 data class MainUiState(
+    val versionName: String = "",
     val serviceStatus: ServiceStatusUiState = ServiceStatusUiState(),
     val settings: ModuleSettingsUiState = ModuleSettingsUiState(),
     val dynamicColor: Boolean = true,
@@ -121,16 +123,18 @@ fun MainScreen(
     snackbarHostState: SnackbarHostState
 ) {
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     var guideExpanded by remember { mutableStateOf(false) }
     var showAboutSheet by remember { mutableStateOf(false) }
     var isRefreshing by remember { mutableStateOf(false) }
+    val displayVersion = state.versionName.ifBlank { "1.1.0" }
 
     val copyPackage: (String) -> Unit = { pkg ->
         clipboard.setText(AnnotatedString(pkg))
         scope.launch {
-            snackbarHostState.showSnackbar("已复制包名：$pkg")
+            snackbarHostState.showSnackbar(context.getString(R.string.snackbar_copied_package, pkg))
         }
     }
 
@@ -174,7 +178,7 @@ fun MainScreen(
                                 color = MaterialTheme.colorScheme.secondaryContainer
                             ) {
                                 Text(
-                                    text = "v1.1.0 · API 102",
+                                    text = stringResource(R.string.version_api_badge, displayVersion),
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontWeight = FontWeight.SemiBold,
                                         fontFeatureSettings = "tnum"
@@ -200,7 +204,7 @@ fun MainScreen(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 painter = painterResource(id = R.drawable.ic_info),
-                                contentDescription = "使用说明与关于",
+                                contentDescription = stringResource(R.string.cd_about),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -238,7 +242,7 @@ fun MainScreen(
                         BentoMetricCard(
                             valueText = if (state.scanFinished) state.enabledApps.toString() else "—",
                             totalSuffix = if (state.scanFinished) "/ ${state.totalApps}" else null,
-                            label = "已启用应用 · 点击过滤",
+                            label = stringResource(R.string.metric_enabled_apps_label),
                             iconRes = R.drawable.ic_apps,
                             containerColor = MaterialTheme.colorScheme.secondaryContainer,
                             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
@@ -249,7 +253,7 @@ fun MainScreen(
                         BentoMetricCard(
                             valueText = if (state.scanFinished) state.totalWidgets.toString() else "—",
                             totalSuffix = null,
-                            label = "已检测小组件总数",
+                            label = stringResource(R.string.metric_total_widgets_label),
                             iconRes = R.drawable.ic_widgets,
                             containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                             contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
@@ -268,7 +272,7 @@ fun MainScreen(
                             scope.launch {
                                 delay(650)
                                 isRefreshing = false
-                                snackbarHostState.showSnackbar("已发送刷新广播，请重新打开负一屏卡片商店查看")
+                                snackbarHostState.showSnackbar(context.getString(R.string.snackbar_refresh_sent))
                             }
                         }
                     )
@@ -277,13 +281,13 @@ fun MainScreen(
 
             // 3. Appearance & Theme (Segmented Group, aligned left axis)
             item {
-                SegmentedGroup(title = "外观与主题") {
+                SegmentedGroup(title = stringResource(R.string.section_appearance)) {
                     SegmentedSwitchItem(
                         index = 0,
                         count = 2,
                         iconRes = R.drawable.ic_palette,
-                        title = "Material You 动态取色",
-                        subtitle = "跟随系统壁纸自动取色 (Android 12+)",
+                        title = stringResource(R.string.setting_dynamic_color_title),
+                        subtitle = stringResource(R.string.setting_dynamic_color_subtitle),
                         checked = state.dynamicColor,
                         onCheckedChange = onDynamicColorChange,
                         iconContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
@@ -291,10 +295,10 @@ fun MainScreen(
                     )
 
                     val swatches = listOf(
-                        "主色 Primary" to MaterialTheme.colorScheme.primary,
-                        "辅色 Secondary" to MaterialTheme.colorScheme.secondary,
-                        "点缀色 Tertiary" to MaterialTheme.colorScheme.tertiary,
-                        "主容器 PrimaryContainer" to MaterialTheme.colorScheme.primaryContainer
+                        stringResource(R.string.swatch_primary) to MaterialTheme.colorScheme.primary,
+                        stringResource(R.string.swatch_secondary) to MaterialTheme.colorScheme.secondary,
+                        stringResource(R.string.swatch_tertiary) to MaterialTheme.colorScheme.tertiary,
+                        stringResource(R.string.swatch_primary_container) to MaterialTheme.colorScheme.primaryContainer
                     )
                     SegmentedRowSurface(index = 1, count = 2) {
                         Row(
@@ -311,7 +315,7 @@ fun MainScreen(
                             )
                             Spacer(modifier = Modifier.width(14.dp))
                             Text(
-                                text = "当前主题色板",
+                                text = stringResource(R.string.setting_theme_palette_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.weight(1f)
@@ -346,13 +350,13 @@ fun MainScreen(
             // 4. Feature Settings (Segmented Group, 5 items, unified left icon axis)
             item {
                 val s = state.settings
-                SegmentedGroup(title = "功能设置") {
+                SegmentedGroup(title = stringResource(R.string.section_features)) {
                     SegmentedSwitchItem(
                         index = 0,
                         count = 5,
                         iconRes = R.drawable.ic_widgets,
-                        title = "启用原生小组件解锁",
-                        subtitle = "向负一屏注入已安装的原生 AppWidget",
+                        title = stringResource(R.string.setting_enable_title),
+                        subtitle = stringResource(R.string.setting_enable_subtitle),
                         checked = s.enabled,
                         onCheckedChange = { onSettingChange(ModuleConfig.KEY_ENABLED, it) },
                         emphasized = true
@@ -361,8 +365,8 @@ fun MainScreen(
                         index = 1,
                         count = 5,
                         iconRes = R.drawable.ic_grid_view,
-                        title = "生成多尺寸变体",
-                        subtitle = "为可缩放组件提供 2×2 / 4×2 / 4×4 尺寸",
+                        title = stringResource(R.string.setting_multi_size_title),
+                        subtitle = stringResource(R.string.setting_multi_size_subtitle),
                         checked = s.multiSize,
                         onCheckedChange = { onSettingChange(ModuleConfig.KEY_MULTI_SIZE, it) },
                         enabled = s.enabled,
@@ -373,8 +377,8 @@ fun MainScreen(
                         index = 2,
                         count = 5,
                         iconRes = R.drawable.ic_android,
-                        title = "包含系统应用小组件",
-                        subtitle = "显示系统自带及预装应用的原生组件",
+                        title = stringResource(R.string.setting_include_system_title),
+                        subtitle = stringResource(R.string.setting_include_system_subtitle),
                         checked = s.includeSystem,
                         onCheckedChange = { onSettingChange(ModuleConfig.KEY_INCLUDE_SYSTEM, it) },
                         enabled = s.enabled,
@@ -385,8 +389,8 @@ fun MainScreen(
                         index = 3,
                         count = 5,
                         iconRes = R.drawable.ic_visibility,
-                        title = "包含隐藏小组件",
-                        subtitle = "显示带 HIDE_FROM_PICKER 标记的组件（含调试项）",
+                        title = stringResource(R.string.setting_include_hidden_title),
+                        subtitle = stringResource(R.string.setting_include_hidden_subtitle),
                         checked = s.includeHidden,
                         onCheckedChange = { onSettingChange(ModuleConfig.KEY_INCLUDE_HIDDEN, it) },
                         enabled = s.enabled,
@@ -397,8 +401,8 @@ fun MainScreen(
                         index = 4,
                         count = 5,
                         iconRes = R.drawable.ic_label,
-                        title = "名称显示尺寸后缀",
-                        subtitle = "在卡片名称后附加 (2×2) / (4×2) / (4×4)",
+                        title = stringResource(R.string.setting_show_size_suffix_title),
+                        subtitle = stringResource(R.string.setting_show_size_suffix_subtitle),
                         checked = s.showSizeSuffix,
                         onCheckedChange = { onSettingChange(ModuleConfig.KEY_SHOW_SIZE_SUFFIX, it) },
                         enabled = s.enabled,
@@ -437,12 +441,14 @@ fun MainScreen(
                             Spacer(modifier = Modifier.width(14.dp))
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "使用说明与作用域",
+                                    text = stringResource(R.string.guide_card_title),
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = if (guideExpanded) "点击收起说明" else "点击展开配置步骤与一键复制包名",
+                                    text = stringResource(
+                                        if (guideExpanded) R.string.guide_card_collapse_hint else R.string.guide_card_expand_hint
+                                    ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -529,7 +535,7 @@ fun MainScreen(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "v1.1.0 · libxposed API 102 · com.shelfenhance.coloros",
+                            text = stringResource(R.string.about_subtitle, displayVersion, ModuleConfig.MODULE_PACKAGE),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -551,17 +557,19 @@ fun MainScreen(
 private fun GuideStepsContent(
     onCopyPackage: (String) -> Unit
 ) {
+    val step3Bold = stringResource(R.string.guide_step_3_bold)
+    val step3Rest = stringResource(R.string.guide_step_3_rest)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         GuideStepRow(stepNumber = 1) {
             Text(
-                text = "本版本基于现代 libxposed API 102，完整兼容 LSPosed API 调用保护。",
+                text = stringResource(R.string.guide_step_1),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         GuideStepRow(stepNumber = 2) {
             Text(
-                text = "在 LSPosed 中启用「负一屏增强」，并勾选以下作用域（点击可复制）：",
+                text = stringResource(R.string.guide_step_2),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -584,9 +592,9 @@ private fun GuideStepsContent(
             Text(
                 text = buildAnnotatedString {
                     withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)) {
-                        append("强制停止两个作用域并重启")
+                        append(step3Bold)
                     }
-                    append("（或直接重启手机）以加载模块。")
+                    append(step3Rest)
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -594,21 +602,21 @@ private fun GuideStepsContent(
         }
         GuideStepRow(stepNumber = 4) {
             Text(
-                text = "打开负一屏 → 右上角「+」→「全部卡片」，按应用分组添加原生安卓小部件。",
+                text = stringResource(R.string.guide_step_4),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         GuideStepRow(stepNumber = 5) {
             Text(
-                text = "已添加的小部件长按菜单支持「调整高度」（80–640 dp）与「重新配置」。",
+                text = stringResource(R.string.guide_step_5),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
         GuideStepRow(stepNumber = 6) {
             Text(
-                text = "修改设置或应用过滤后通过 RemotePreferences 实时同步；必要时可点击上方刷新按钮。",
+                text = stringResource(R.string.guide_step_6),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -624,35 +632,36 @@ private fun HeroStatusCard(
     val extra = LocalExtraColors.current
     val hasError = status.errorMessage != null
     val missing = status.missingScopes.isNotEmpty()
+    val separator = stringResource(R.string.list_separator)
 
     val (containerColor, contentColor, iconRes, titleText, detailText) = when {
         !status.active -> StatusTuple(
             containerColor = MaterialTheme.colorScheme.errorContainer,
             contentColor = MaterialTheme.colorScheme.onErrorContainer,
             iconRes = R.drawable.ic_warning,
-            title = "模块尚未在 LSPosed 中激活",
-            detail = "请在 LSPosed 中启用「负一屏增强」，勾选作用域后重启目标应用。"
+            title = stringResource(R.string.status_inactive_title),
+            detail = stringResource(R.string.status_inactive_detail)
         )
         hasError -> StatusTuple(
             containerColor = MaterialTheme.colorScheme.errorContainer,
             contentColor = MaterialTheme.colorScheme.onErrorContainer,
             iconRes = R.drawable.ic_warning,
-            title = "服务状态读取异常",
+            title = stringResource(R.string.status_error_title),
             detail = status.errorMessage.orEmpty()
         )
         missing -> StatusTuple(
             containerColor = extra.warningContainer,
             contentColor = extra.onWarningContainer,
             iconRes = R.drawable.ic_warning,
-            title = "已激活 · 缺少作用域",
-            detail = "缺少：${status.missingScopes.joinToString("、")}"
+            title = stringResource(R.string.status_missing_scope_title),
+            detail = stringResource(R.string.status_missing_scope_detail, status.missingScopes.joinToString(separator))
         )
         else -> StatusTuple(
             containerColor = MaterialTheme.colorScheme.primaryContainer,
             contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             iconRes = R.drawable.ic_check_circle,
-            title = "模块已激活",
-            detail = "作用域已就绪，设置实时同步"
+            title = stringResource(R.string.status_active_title),
+            detail = stringResource(R.string.status_active_detail)
         )
     }
 
@@ -737,7 +746,9 @@ private fun HeroStatusCard(
                     )
                 ) {
                     Text(
-                        text = if (status.requestingScope) "正在申请…" else "一键申请缺少的作用域",
+                        text = stringResource(
+                            if (status.requestingScope) R.string.action_requesting_scope else R.string.action_request_scope
+                        ),
                         style = MaterialTheme.typography.titleMedium
                     )
                 }

@@ -46,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -505,7 +506,7 @@ fun ExpressiveRefreshButton(
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = "正在刷新小部件列表…",
+                        text = stringResource(R.string.action_refreshing_widgets),
                         style = MaterialTheme.typography.titleMedium,
                         color = fgColor
                     )
@@ -518,7 +519,7 @@ fun ExpressiveRefreshButton(
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "立即刷新负一屏小部件列表",
+                        text = stringResource(R.string.action_refresh_widgets),
                         style = MaterialTheme.typography.titleMedium,
                         color = fgColor
                     )
@@ -556,7 +557,7 @@ fun CodeCopyChip(
             Spacer(modifier = Modifier.width(6.dp))
             Icon(
                 painter = painterResource(id = R.drawable.ic_copy),
-                contentDescription = "复制",
+                contentDescription = stringResource(R.string.cd_copy),
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(13.dp)
             )

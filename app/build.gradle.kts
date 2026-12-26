@@ -119,6 +119,7 @@ android {
 dependencies {
     compileOnly("io.github.libxposed:api:102.0.0")
     implementation("io.github.libxposed:service:102.0.0")
+    implementation("org.luckypray:dexkit:2.3.1")
 
     val composeBom = platform("androidx.compose:compose-bom:2025.09.01")
     implementation(composeBom)

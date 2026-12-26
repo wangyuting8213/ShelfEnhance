@@ -13,3 +13,7 @@
 -keep class io.github.libxposed.service.HookedProcess {
     public static final android.os.Parcelable$Creator CREATOR;
 }
+
+# Keep DexKit JNI bridge & query schema classes for lazy fallback symbol scanning.
+-keep class org.luckypray.dexkit.** { *; }
+-dontwarn org.luckypray.dexkit.**
