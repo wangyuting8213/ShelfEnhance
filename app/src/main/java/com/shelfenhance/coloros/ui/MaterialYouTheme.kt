@@ -1,4 +1,4 @@
-package io.github.oplusassistantwidgets.ui
+package com.shelfenhance.coloros.ui
 
 import android.app.Activity
 import android.content.Context

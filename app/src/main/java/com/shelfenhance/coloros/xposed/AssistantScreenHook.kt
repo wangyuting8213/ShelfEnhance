@@ -1,4 +1,4 @@
-package io.github.oplusassistantwidgets.xposed
+package com.shelfenhance.coloros.xposed
 
 import android.app.Activity
 import android.app.AlertDialog
@@ -34,9 +34,9 @@ import android.widget.RemoteViews
 import android.widget.SeekBar
 import android.widget.TextView
 import io.github.libxposed.api.XposedInterface
-import io.github.oplusassistantwidgets.config.ModuleConfig
-import io.github.oplusassistantwidgets.config.RemoteConfigReader
-import io.github.oplusassistantwidgets.core.WidgetSpecMapper
+import com.shelfenhance.coloros.config.ModuleConfig
+import com.shelfenhance.coloros.config.RemoteConfigReader
+import com.shelfenhance.coloros.core.WidgetSpecMapper
 import java.lang.reflect.Constructor
 import java.lang.reflect.Field
 import java.lang.reflect.Method

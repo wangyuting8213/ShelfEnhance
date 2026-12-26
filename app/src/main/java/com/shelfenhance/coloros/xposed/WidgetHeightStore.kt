@@ -1,4 +1,4 @@
-package io.github.oplusassistantwidgets.xposed
+package com.shelfenhance.coloros.xposed
 
 import android.content.Context
 import android.content.SharedPreferences

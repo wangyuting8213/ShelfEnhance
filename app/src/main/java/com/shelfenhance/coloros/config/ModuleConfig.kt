@@ -1,4 +1,4 @@
-package io.github.oplusassistantwidgets.config
+package com.shelfenhance.coloros.config
 
 import android.content.SharedPreferences
 import android.util.Log
@@ -6,13 +6,13 @@ import io.github.libxposed.api.XposedInterface
 import java.util.concurrent.CopyOnWriteArrayList
 
 object ModuleConfig {
-    const val MODULE_PACKAGE = "io.github.oplusassistantwidgets"
+    const val MODULE_PACKAGE = "com.shelfenhance.coloros"
     const val TARGET_UMS_PACKAGE = "com.oplus.pantanal.ums"
     const val TARGET_ASSISTANT_PACKAGE = "com.coloros.assistantscreen"
     val REQUIRED_SCOPES = listOf(TARGET_UMS_PACKAGE, TARGET_ASSISTANT_PACKAGE)
 
     const val PREFS_NAME = "module_prefs"
-    const val ACTION_RELOAD_WIDGETS = "io.github.oplusassistantwidgets.ACTION_RELOAD_WIDGETS"
+    const val ACTION_RELOAD_WIDGETS = "com.shelfenhance.coloros.ACTION_RELOAD_WIDGETS"
     const val EXTRA_RECONFIGURE = "xposed_reconfigure"
 
     const val KEY_ENABLED = "enabled"

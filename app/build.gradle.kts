@@ -27,12 +27,12 @@ val hasReleaseSigning = releaseStoreFile != null &&
     releaseKeyPassword != null
 
 android {
-    namespace = "io.github.oplusassistantwidgets"
+    namespace = "com.shelfenhance.coloros"
     compileSdk = 37
     buildToolsVersion = "37.0.0"
 
     defaultConfig {
-        applicationId = "io.github.oplusassistantwidgets"
+        applicationId = "com.shelfenhance.coloros"
         minSdk = 31
         targetSdk = 37
         versionCode = 101

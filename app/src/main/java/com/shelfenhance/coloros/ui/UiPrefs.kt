@@ -1,9 +1,9 @@
-package io.github.oplusassistantwidgets.ui
+package com.shelfenhance.coloros.ui
 
 import android.content.Context
 import android.content.SharedPreferences
 import io.github.libxposed.service.XposedService
-import io.github.oplusassistantwidgets.config.ModuleConfig
+import com.shelfenhance.coloros.config.ModuleConfig
 
 object UiPrefs {
     private const val PREFS_NAME = "ui_prefs"

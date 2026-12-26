@@ -1,4 +1,4 @@
-package io.github.oplusassistantwidgets.core
+package com.shelfenhance.coloros.core
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse

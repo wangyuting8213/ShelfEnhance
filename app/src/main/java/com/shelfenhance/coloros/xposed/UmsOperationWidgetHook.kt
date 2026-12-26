@@ -1,4 +1,4 @@
-package io.github.oplusassistantwidgets.xposed
+package com.shelfenhance.coloros.xposed
 
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProviderInfo
@@ -13,10 +13,10 @@ import android.os.Process
 import android.os.UserHandle
 import android.util.Log
 import io.github.libxposed.api.XposedInterface
-import io.github.oplusassistantwidgets.config.ModuleConfig
-import io.github.oplusassistantwidgets.config.ModuleSettings
-import io.github.oplusassistantwidgets.config.RemoteConfigReader
-import io.github.oplusassistantwidgets.core.WidgetSpecMapper
+import com.shelfenhance.coloros.config.ModuleConfig
+import com.shelfenhance.coloros.config.ModuleSettings
+import com.shelfenhance.coloros.config.RemoteConfigReader
+import com.shelfenhance.coloros.core.WidgetSpecMapper
 import java.lang.ref.WeakReference
 import java.lang.reflect.Constructor
 import java.lang.reflect.Field

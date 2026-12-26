@@ -1,4 +1,4 @@
-package io.github.oplusassistantwidgets.ui
+package com.shelfenhance.coloros.ui
 
 import android.app.Activity
 import android.appwidget.AppWidgetManager
@@ -22,9 +22,9 @@ import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import io.github.libxposed.service.XposedService
-import io.github.oplusassistantwidgets.App
-import io.github.oplusassistantwidgets.R
-import io.github.oplusassistantwidgets.config.ModuleConfig
+import com.shelfenhance.coloros.App
+import com.shelfenhance.coloros.R
+import com.shelfenhance.coloros.config.ModuleConfig
 import java.util.concurrent.Executors
 
 class MainActivity : Activity(), App.ServiceStateListener {

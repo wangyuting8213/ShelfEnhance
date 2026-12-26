@@ -1,4 +1,4 @@
-package io.github.oplusassistantwidgets
+package com.shelfenhance.coloros
 
 import android.app.Application
 import io.github.libxposed.service.XposedService

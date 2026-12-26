@@ -1,4 +1,4 @@
-package io.github.oplusassistantwidgets.core
+package com.shelfenhance.coloros.core
 
 import java.security.MessageDigest
 import kotlin.math.ceil

@@ -1,11 +1,11 @@
-package io.github.oplusassistantwidgets.xposed
+package com.shelfenhance.coloros.xposed
 
 import android.util.Log
 import io.github.libxposed.api.XposedInterface
 import io.github.libxposed.api.XposedModule
 import io.github.libxposed.api.XposedModuleInterface
-import io.github.oplusassistantwidgets.config.ModuleConfig
-import io.github.oplusassistantwidgets.config.RemoteConfigReader
+import com.shelfenhance.coloros.config.ModuleConfig
+import com.shelfenhance.coloros.config.RemoteConfigReader
 
 class HookEntry : XposedModule() {
     private companion object {
