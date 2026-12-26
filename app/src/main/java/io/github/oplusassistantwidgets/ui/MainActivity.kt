@@ -30,6 +30,7 @@ import android.widget.TextView
 import android.widget.Toast
 import io.github.libxposed.service.XposedService
 import io.github.oplusassistantwidgets.App
+import io.github.oplusassistantwidgets.R
 import io.github.oplusassistantwidgets.config.ModuleConfig
 import java.util.concurrent.Executors
 
@@ -279,13 +280,19 @@ class MainActivity : Activity(), App.ServiceStateListener {
 
         // Header title
         root.addView(TextView(this).apply {
-            text = "负一屏原生小部件"
+            text = getString(R.string.app_name)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(textPrimary)
         })
         root.addView(TextView(this).apply {
             text = "v1.1.0 · libxposed API 102"
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setTextColor(textSecondary)
+            setPadding(0, dp(2), 0, 0)
+        })
+        root.addView(TextView(this).apply {
+            text = getString(R.string.author_attribution)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setTextColor(textSecondary)
             setPadding(0, dp(2), 0, dp(12))
@@ -482,7 +489,7 @@ class MainActivity : Activity(), App.ServiceStateListener {
             setPadding(0, dp(6), 0, 0)
         })
         guideCard.addView(TextView(this).apply {
-            text = "作者：酷安@茶凉酒寒cc · Antigravity"
+            text = getString(R.string.author_attribution)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
             setTextColor(textSecondary)
             setPadding(0, dp(10), 0, 0)

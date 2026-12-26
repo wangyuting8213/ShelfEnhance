@@ -1,4 +1,4 @@
-# OplusAssistantWidgets（负一屏原生小部件）
+# 负一屏增强（OplusAssistantWidgets）
 
 > Unlock native Android `AppWidget` support in OPPO / OnePlus / Realme ColorOS minus-one screen (速览 / 负一屏) using the modern **libxposed API 102**.
 
@@ -32,7 +32,7 @@
 ## 安装与使用
 
 1. 安装构建好的 APK（或从 GitHub Releases / Actions Artifacts 下载）。
-2. 在 **LSPosed** 中启用模块「**负一屏原生小部件**」，确认已勾选作用域：
+2. 在 **LSPosed** 中启用模块「**负一屏增强**」，确认已勾选作用域：
    - `com.oplus.pantanal.ums`
    - `com.coloros.assistantscreen`
    （也可直接打开配套 App，点击顶部「一键申请缺少的作用域」。）

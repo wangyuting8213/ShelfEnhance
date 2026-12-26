@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">负一屏原生小部件</string>
-    <string name="xposed_description">为 OPPO / OnePlus / ColorOS 负一屏（速览）解锁原生安卓小部件（AppWidget）支持，支持预览、添加、重新配置与高度调整。</string>
+    <string name="app_name">负一屏增强</string>
+    <string name="xposed_description">为 OPPO / OnePlus / ColorOS 负一屏（速览）提供增强功能：解锁原生安卓小部件（AppWidget）支持，支持预览、添加、重新配置与高度调整。作者：酷安@茶凉酒寒cc · Antigravity</string>
+    <string name="author_attribution">作者：酷安@茶凉酒寒cc · Antigravity</string>
 </resources>
