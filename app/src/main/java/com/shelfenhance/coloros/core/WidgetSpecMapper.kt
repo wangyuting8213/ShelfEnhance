@@ -198,6 +198,42 @@ object WidgetSpecMapper {
         val resName: String? = null
     )
 
+    data class WidgetFingerprintEntry(
+        val type: Int,
+        val groupId: Int,
+        val groupIcon: String,
+        val name: String,
+        val desc: String,
+        val preview: String,
+        val size: Int,
+        val packageName: String,
+        val componentName: String,
+        val minWidth: Int,
+        val minHeight: Int,
+        val resizable: Boolean,
+        val cardCfgType: Int
+    )
+
+    fun computeFingerprint(entries: List<WidgetFingerprintEntry>): String {
+        val sb = StringBuilder(entries.size * 80)
+        for (entry in entries) {
+            sb.append(entry.type).append('|')
+                .append(entry.groupId).append('|')
+                .append(entry.groupIcon).append('|')
+                .append(entry.name).append('|')
+                .append(entry.desc).append('|')
+                .append(entry.preview).append('|')
+                .append(entry.size).append('|')
+                .append(entry.packageName).append('|')
+                .append(entry.componentName).append('|')
+                .append(entry.minWidth).append('|')
+                .append(entry.minHeight).append('|')
+                .append(if (entry.resizable) '1' else '0').append('|')
+                .append(entry.cardCfgType).append(';')
+        }
+        return sb.toString()
+    }
+
     private const val ANDROID_RESOURCE_PREFIX = "android.resource://"
 
     fun parseAndroidResourceUrl(url: String): AndroidResourceRef? {

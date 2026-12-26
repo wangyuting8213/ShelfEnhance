@@ -1,6 +1,7 @@
 package com.shelfenhance.coloros.ui
 
 import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
 import android.content.SharedPreferences
 import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
@@ -76,6 +77,7 @@ import androidx.compose.ui.unit.sp
 import com.shelfenhance.coloros.App
 import com.shelfenhance.coloros.R
 import com.shelfenhance.coloros.config.ModuleConfig
+import com.shelfenhance.coloros.core.WidgetFilterPolicy
 import com.shelfenhance.coloros.ui.components.SegmentedRowSurface
 import com.shelfenhance.coloros.ui.theme.ShelfEnhanceTheme
 import io.github.libxposed.service.XposedService
@@ -92,10 +94,15 @@ private enum class AppFilterMode(val label: String) {
 private data class AppWidgetGroupUi(
     val packageName: String,
     val label: String,
-    val widgetCount: Int,
+    val normalWidgetCount: Int,
+    val hiddenWidgetCount: Int,
     val isSystem: Boolean,
     val icon: ImageBitmap?
-)
+) {
+    fun effectiveWidgetCount(includeHidden: Boolean): Int {
+        return normalWidgetCount + if (includeHidden) hiddenWidgetCount else 0
+    }
+}
 
 class AppFilterActivity : ComponentActivity(), App.ServiceStateListener {
     private val ioExecutor = Executors.newSingleThreadExecutor { runnable ->
@@ -107,6 +114,8 @@ class AppFilterActivity : ComponentActivity(), App.ServiceStateListener {
     private var loaded by mutableStateOf(false)
     private var allGroups by mutableStateOf<List<AppWidgetGroupUi>>(emptyList())
     private var excludedPackages by mutableStateOf<Set<String>>(emptySet())
+    private var includeSystem by mutableStateOf(ModuleConfig.DEFAULT_INCLUDE_SYSTEM)
+    private var includeHidden by mutableStateOf(ModuleConfig.DEFAULT_INCLUDE_HIDDEN)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -114,7 +123,7 @@ class AppFilterActivity : ComponentActivity(), App.ServiceStateListener {
 
         dynamicColor = UiPrefs.isDynamicColorEnabled(this)
         prefs = PrefsBridge.resolveModulePrefs(this, App.mService)
-        excludedPackages = readExcluded()
+        syncPrefsState()
 
         setContent {
             val isDark = isSystemInDarkTheme()
@@ -138,6 +147,8 @@ class AppFilterActivity : ComponentActivity(), App.ServiceStateListener {
                     loaded = loaded,
                     groups = allGroups,
                     excluded = excludedPackages,
+                    includeSystem = includeSystem,
+                    includeHidden = includeHidden,
                     onBack = { finish() },
                     onTogglePackage = { pkg, enabled ->
                         val next = excludedPackages.toMutableSet()
@@ -166,6 +177,8 @@ class AppFilterActivity : ComponentActivity(), App.ServiceStateListener {
     override fun onResume() {
         super.onResume()
         dynamicColor = UiPrefs.isDynamicColorEnabled(this)
+        prefs = PrefsBridge.resolveModulePrefs(this, App.mService)
+        syncPrefsState()
     }
 
     override fun onStop() {
@@ -182,12 +195,17 @@ class AppFilterActivity : ComponentActivity(), App.ServiceStateListener {
         runOnUiThread {
             if (isFinishing || isDestroyed) return@runOnUiThread
             prefs = PrefsBridge.resolveModulePrefs(this, service)
-            excludedPackages = readExcluded()
+            syncPrefsState()
         }
     }
 
-    private fun readExcluded(): Set<String> {
-        return prefs?.getStringSet(ModuleConfig.KEY_EXCLUDED_PACKAGES, emptySet())?.toSet() ?: emptySet()
+    private fun syncPrefsState() {
+        val sp = prefs
+        excludedPackages = sp?.getStringSet(ModuleConfig.KEY_EXCLUDED_PACKAGES, emptySet())?.toSet() ?: emptySet()
+        includeSystem = sp?.getBoolean(ModuleConfig.KEY_INCLUDE_SYSTEM, ModuleConfig.DEFAULT_INCLUDE_SYSTEM)
+            ?: ModuleConfig.DEFAULT_INCLUDE_SYSTEM
+        includeHidden = sp?.getBoolean(ModuleConfig.KEY_INCLUDE_HIDDEN, ModuleConfig.DEFAULT_INCLUDE_HIDDEN)
+            ?: ModuleConfig.DEFAULT_INCLUDE_HIDDEN
     }
 
     private fun persistExcluded(set: Set<String>) {
@@ -204,20 +222,25 @@ class AppFilterActivity : ComponentActivity(), App.ServiceStateListener {
                 emptyList()
             }
 
-            val counts = HashMap<String, Int>()
+            val allPackages = LinkedHashSet<String>()
+            val normalCounts = HashMap<String, Int>()
+            val hiddenCounts = HashMap<String, Int>()
             for (info in providers) {
                 val pkg = info.provider?.packageName ?: continue
-                if (pkg == ModuleConfig.TARGET_ASSISTANT_PACKAGE ||
-                    pkg == ModuleConfig.TARGET_UMS_PACKAGE ||
-                    pkg == ModuleConfig.MODULE_PACKAGE
-                ) {
+                if (WidgetFilterPolicy.isInternalPackage(pkg)) {
                     continue
                 }
-                counts[pkg] = (counts[pkg] ?: 0) + 1
+                allPackages.add(pkg)
+                val isHidden = (info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_HIDE_FROM_PICKER) != 0
+                if (isHidden) {
+                    hiddenCounts[pkg] = (hiddenCounts[pkg] ?: 0) + 1
+                } else {
+                    normalCounts[pkg] = (normalCounts[pkg] ?: 0) + 1
+                }
             }
 
             val iconSizePx = (44f * resources.displayMetrics.density).toInt().coerceAtLeast(48)
-            val groups = counts.entries.map { (pkg, count) ->
+            val groups = allPackages.map { pkg ->
                 val appInfo = try {
                     pm.getApplicationInfo(pkg, 0)
                 } catch (_: Throwable) {
@@ -240,7 +263,8 @@ class AppFilterActivity : ComponentActivity(), App.ServiceStateListener {
                 AppWidgetGroupUi(
                     packageName = pkg,
                     label = label,
-                    widgetCount = count,
+                    normalWidgetCount = normalCounts[pkg] ?: 0,
+                    hiddenWidgetCount = hiddenCounts[pkg] ?: 0,
                     isSystem = isSystem,
                     icon = icon
                 )
@@ -269,6 +293,8 @@ private fun AppFilterScreen(
     loaded: Boolean,
     groups: List<AppWidgetGroupUi>,
     excluded: Set<String>,
+    includeSystem: Boolean,
+    includeHidden: Boolean,
     onBack: () -> Unit,
     onTogglePackage: (String, Boolean) -> Unit,
     onBatchSet: (Set<String>, Boolean) -> Unit
@@ -280,10 +306,21 @@ private fun AppFilterScreen(
     var searchQuery by remember { mutableStateOf("") }
     var filterMode by remember { mutableStateOf(AppFilterMode.ALL) }
 
-    val enabledTotal = groups.count { !excluded.contains(it.packageName) }
-    val visible = remember(groups, excluded, searchQuery, filterMode) {
-        val q = searchQuery.trim().lowercase()
+    val eligibleGroups = remember(groups, includeSystem, includeHidden) {
         groups.filter { group ->
+            WidgetFilterPolicy.isEligible(
+                packageName = group.packageName,
+                isSystem = group.isSystem,
+                isHidden = false,
+                includeSystem = includeSystem,
+                includeHidden = true
+            ) && group.effectiveWidgetCount(includeHidden) > 0
+        }
+    }
+    val enabledTotal = eligibleGroups.count { !excluded.contains(it.packageName) }
+    val visible = remember(eligibleGroups, excluded, searchQuery, filterMode) {
+        val q = searchQuery.trim().lowercase()
+        eligibleGroups.filter { group ->
             val modeOk = when (filterMode) {
                 AppFilterMode.ALL -> true
                 AppFilterMode.USER -> !group.isSystem
@@ -340,7 +377,7 @@ private fun AppFilterScreen(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = if (loaded) "已启用 $enabledTotal / ${groups.size} 个应用" else "正在扫描本机原生小部件…",
+                            text = if (loaded) "已启用 $enabledTotal / ${eligibleGroups.size} 个应用" else "正在扫描本机原生小部件…",
                             style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -536,8 +573,14 @@ private fun AppFilterScreen(
                             .weight(1f),
                         contentAlignment = Alignment.Center
                     ) {
+                        val emptyText = when {
+                            filterMode == AppFilterMode.SYSTEM && !includeSystem ->
+                                "已在主页关闭「包含系统应用小组件」"
+                            eligibleGroups.isEmpty() -> "未检测到可用小部件应用"
+                            else -> "没有匹配的应用"
+                        }
                         Text(
-                            text = if (groups.isEmpty()) "未检测到可用小部件应用" else "没有匹配的应用",
+                            text = emptyText,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -618,7 +661,7 @@ private fun AppFilterScreen(
                                                 color = MaterialTheme.colorScheme.primaryContainer
                                             ) {
                                                 Text(
-                                                    text = "${group.widgetCount} 个小部件",
+                                                    text = "${group.effectiveWidgetCount(includeHidden)} 个小部件",
                                                     style = MaterialTheme.typography.labelSmall.copy(
                                                         fontFeatureSettings = "tnum"
                                                     ),

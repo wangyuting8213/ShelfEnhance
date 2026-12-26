@@ -1,8 +1,10 @@
 package com.shelfenhance.coloros.ui
 
 import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProviderInfo
 import android.content.Intent
 import android.content.SharedPreferences
+import android.content.pm.ApplicationInfo
 import android.graphics.Color
 import android.os.Bundle
 import android.os.Process
@@ -20,6 +22,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.shelfenhance.coloros.App
 import com.shelfenhance.coloros.config.ModuleConfig
+import com.shelfenhance.coloros.core.WidgetFilterPolicy
 import com.shelfenhance.coloros.ui.theme.ShelfEnhanceTheme
 import io.github.libxposed.service.XposedService
 import kotlinx.coroutines.launch
@@ -32,8 +35,7 @@ class MainActivity : ComponentActivity(), App.ServiceStateListener {
 
     private var xposedService: XposedService? = null
     private var prefs: SharedPreferences? = null
-    private var detectedPackages: Set<String> = emptySet()
-    private var detectedWidgetCount: Int = 0
+    private var scannedProviders: List<WidgetFilterPolicy.ProviderDescriptor> = emptyList()
     private var scanFinished: Boolean = false
 
     private var uiState by mutableStateOf(MainUiState())
@@ -83,7 +85,7 @@ class MainActivity : ComponentActivity(), App.ServiceStateListener {
                     },
                     onSettingChange = { key, value ->
                         prefs?.edit()?.putBoolean(key, value)?.apply()
-                        uiState = uiState.copy(settings = readSettings())
+                        refreshUiSnapshot(xposedService ?: App.mService)
                     },
                     onOpenAppFilter = {
                         startActivity(Intent(this, AppFilterActivity::class.java))
@@ -138,16 +140,22 @@ class MainActivity : ComponentActivity(), App.ServiceStateListener {
     }
 
     private fun refreshUiSnapshot(service: XposedService?) {
+        val currentSettings = readSettings()
         val excluded = prefs?.getStringSet(ModuleConfig.KEY_EXCLUDED_PACKAGES, emptySet()) ?: emptySet()
-        val enabledApps = detectedPackages.count { !excluded.contains(it) }
+        val summary = WidgetFilterPolicy.summarize(
+            providers = scannedProviders,
+            includeSystem = currentSettings.includeSystem,
+            includeHidden = currentSettings.includeHidden,
+            excludedPackages = excluded
+        )
         uiState = uiState.copy(
             dynamicColor = UiPrefs.isDynamicColorEnabled(this),
             serviceStatus = buildServiceStatus(service),
-            settings = readSettings(),
+            settings = currentSettings,
             scanFinished = scanFinished,
-            enabledApps = enabledApps,
-            totalApps = detectedPackages.size,
-            totalWidgets = detectedWidgetCount
+            enabledApps = summary.enabledAppCount,
+            totalApps = summary.totalAppCount,
+            totalWidgets = summary.totalWidgetCount
         )
     }
 
@@ -215,30 +223,42 @@ class MainActivity : ComponentActivity(), App.ServiceStateListener {
     private fun scanProvidersAsync() {
         ioExecutor.execute {
             val awm = AppWidgetManager.getInstance(this)
+            val pm = packageManager
             val providers = try {
                 awm?.getInstalledProvidersForProfile(Process.myUserHandle()) ?: emptyList()
             } catch (_: Throwable) {
                 emptyList()
             }
 
-            val pkgs = HashSet<String>()
-            var total = 0
+            val isSystemCache = HashMap<String, Boolean>()
+            val descriptors = ArrayList<WidgetFilterPolicy.ProviderDescriptor>(providers.size)
             for (info in providers) {
                 val pkg = info.provider?.packageName ?: continue
-                if (pkg == ModuleConfig.TARGET_ASSISTANT_PACKAGE ||
-                    pkg == ModuleConfig.TARGET_UMS_PACKAGE ||
-                    pkg == ModuleConfig.MODULE_PACKAGE
-                ) {
+                if (WidgetFilterPolicy.isInternalPackage(pkg)) {
                     continue
                 }
-                pkgs.add(pkg)
-                total++
+                val isHidden = (info.widgetFeatures and AppWidgetProviderInfo.WIDGET_FEATURE_HIDE_FROM_PICKER) != 0
+                val isSystem = isSystemCache.getOrPut(pkg) {
+                    try {
+                        val appInfo = pm.getApplicationInfo(pkg, 0)
+                        (appInfo.flags and ApplicationInfo.FLAG_SYSTEM) != 0 ||
+                            (appInfo.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+                    } catch (_: Throwable) {
+                        false
+                    }
+                }
+                descriptors.add(
+                    WidgetFilterPolicy.ProviderDescriptor(
+                        packageName = pkg,
+                        isSystem = isSystem,
+                        isHidden = isHidden
+                    )
+                )
             }
 
             runOnUiThread {
                 if (isFinishing || isDestroyed) return@runOnUiThread
-                detectedPackages = pkgs
-                detectedWidgetCount = total
+                scannedProviders = descriptors
                 scanFinished = true
                 refreshUiSnapshot(xposedService ?: App.mService)
             }
