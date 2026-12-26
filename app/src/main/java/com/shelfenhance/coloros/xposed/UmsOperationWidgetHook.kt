@@ -501,7 +501,7 @@ object UmsOperationWidgetHook {
             } else if (info.icon > 0) {
                 "@${info.icon}"
             } else {
-                ""
+                "@0"
             }
             val preview = when {
                 info.previewImage > 0 -> "@${info.previewImage}"

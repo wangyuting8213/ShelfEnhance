@@ -191,6 +191,40 @@ object WidgetSpecMapper {
         }
     }
 
+    data class AndroidResourceRef(
+        val packageName: String,
+        val resId: Int?,
+        val resType: String? = null,
+        val resName: String? = null
+    )
+
+    private const val ANDROID_RESOURCE_PREFIX = "android.resource://"
+
+    fun parseAndroidResourceUrl(url: String): AndroidResourceRef? {
+        if (!url.startsWith(ANDROID_RESOURCE_PREFIX)) return null
+        var rest = url.substring(ANDROID_RESOURCE_PREFIX.length)
+        val qIdx = rest.indexOf('?')
+        if (qIdx >= 0) rest = rest.substring(0, qIdx)
+        val hIdx = rest.indexOf('#')
+        if (hIdx >= 0) rest = rest.substring(0, hIdx)
+        val slashIdx = rest.indexOf('/')
+        if (slashIdx <= 0) return null
+        val pkg = rest.substring(0, slashIdx)
+        val path = rest.substring(slashIdx + 1).trim('/')
+        if (pkg.isEmpty() || path.isEmpty()) return null
+        val secondSlash = path.indexOf('/')
+        return if (secondSlash < 0) {
+            val resId = path.toIntOrNull() ?: return null
+            if (resId < 0) return null
+            AndroidResourceRef(packageName = pkg, resId = resId)
+        } else {
+            val type = path.substring(0, secondSlash)
+            val name = path.substring(secondSlash + 1)
+            if (type.isEmpty() || name.isEmpty() || name.indexOf('/') >= 0) return null
+            AndroidResourceRef(packageName = pkg, resId = null, resType = type, resName = name)
+        }
+    }
+
     private fun sha256PositiveInt(input: String): Int {
         val digest = MessageDigest.getInstance("SHA-256")
             .digest(input.toByteArray(Charsets.UTF_8))

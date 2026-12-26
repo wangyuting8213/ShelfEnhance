@@ -15,11 +15,13 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Process
 import android.text.TextUtils
 import android.util.Log
+import android.util.LruCache
 import android.util.SizeF
 import android.util.TypedValue
 import android.view.Gravity
@@ -40,6 +42,7 @@ import com.shelfenhance.coloros.core.WidgetSpecMapper
 import java.lang.reflect.Constructor
 import java.lang.reflect.Field
 import java.lang.reflect.Method
+import java.lang.reflect.Modifier
 
 object AssistantScreenHook {
     private const val TAG = "OplusAssistantWidgets-AS"
@@ -60,6 +63,17 @@ object AssistantScreenHook {
     private const val POPUP_ELLIPSIZE_CLASS =
         "com.oplus.mainpage.interfaces.ui.popup.PopupTextEllipsize"
     private const val OPERATION_WIDGET_HOST_CLASS = "ya0.a"
+    private const val GLIDE_REQUEST_MANAGER_CLASS = "com.bumptech.glide.RequestManager"
+    private const val COLOROS_APP_ICON_HELPER_CLASS = "com.coloros.common.utils.h4"
+    private const val ANDROID_RESOURCE_PREFIX = "android.resource://"
+
+    private sealed class GlideResourceAction {
+        data class AppIcon(val pkg: String) : GlideResourceAction()
+        data object XmlUri : GlideResourceAction()
+        data object Passthrough : GlideResourceAction()
+    }
+
+    private val glideResourceActionCache = LruCache<String, GlideResourceAction>(512)
 
     private const val MIN_HEIGHT_DP = 80
     private const val MAX_HEIGHT_DP = 640
@@ -81,6 +95,7 @@ object AssistantScreenHook {
         hookCardStorePreview(module, cl)
         hookLongPressPopupMenu(module, cl)
         hookConfigureActivityResult(module, cl)
+        hookGlideAndroidResourceIcons(module, cl)
     }
 
     private fun hookApplicationInit(module: XposedInterface) {
@@ -1024,6 +1039,184 @@ object AssistantScreenHook {
         } catch (t: Throwable) {
             module.log(Log.WARN, TAG, "OperationWidgetConfigureActivity hook failed: ${t.message}")
         }
+    }
+
+    private fun hookGlideAndroidResourceIcons(module: XposedInterface, cl: ClassLoader) {
+        try {
+            val rmClass = Class.forName(GLIDE_REQUEST_MANAGER_CLASS, false, cl)
+            val loadStringMethod = findGlideLoadMethod(rmClass, String::class.java) ?: run {
+                module.log(Log.WARN, TAG, "Glide RequestManager.load(String) not found")
+                return
+            }
+            val loadObjectMethod = findGlideLoadMethod(rmClass, Any::class.java)
+            val loadUriMethod = findGlideLoadMethod(rmClass, Uri::class.java)
+            val loadDrawableMethod = findGlideLoadMethod(rmClass, Drawable::class.java)
+            val contextField = try {
+                rmClass.getDeclaredField("context").apply { isAccessible = true }
+            } catch (_: NoSuchFieldException) {
+                module.log(Log.WARN, TAG, "Glide RequestManager.context field not found")
+                return
+            }
+            val appIconFactoryMethod = findColorOsAppIconFactory(cl)
+
+            module.hook(loadStringMethod)
+                .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
+                .intercept { chain ->
+                    val url = chain.getArg(0) as? String
+                    if (url == null || !url.startsWith(ANDROID_RESOURCE_PREFIX)) {
+                        return@intercept chain.proceed()
+                    }
+                    if (!RemoteConfigReader.read().enabled) {
+                        return@intercept chain.proceed()
+                    }
+                    val requestManager = chain.thisObject ?: return@intercept chain.proceed()
+                    val context = try {
+                        contextField.get(requestManager) as? Context
+                    } catch (_: Throwable) {
+                        null
+                    } ?: return@intercept chain.proceed()
+
+                    try {
+                        val ref = WidgetSpecMapper.parseAndroidResourceUrl(url)
+                        val action = resolveGlideResourceAction(context, url, ref)
+                        when (action) {
+                            is GlideResourceAction.AppIcon -> {
+                                if (appIconFactoryMethod != null && loadObjectMethod != null) {
+                                    val model = try {
+                                        appIconFactoryMethod.invoke(null, context, 0, action.pkg, null)
+                                    } catch (_: Throwable) {
+                                        null
+                                    }
+                                    if (model != null) {
+                                        return@intercept loadObjectMethod.invoke(requestManager, model)
+                                    }
+                                }
+                                if (ref != null && ref.resId != null && ref.resId > 0 && loadUriMethod != null) {
+                                    return@intercept loadUriMethod.invoke(requestManager, Uri.parse(url))
+                                }
+                                if (loadDrawableMethod != null) {
+                                    val drawable = try {
+                                        context.packageManager.getApplicationIcon(action.pkg)
+                                    } catch (_: Throwable) {
+                                        null
+                                    }
+                                    if (drawable != null) {
+                                        return@intercept loadDrawableMethod.invoke(requestManager, drawable)
+                                    }
+                                }
+                                chain.proceed()
+                            }
+
+                            GlideResourceAction.XmlUri -> {
+                                if (loadUriMethod != null) {
+                                    loadUriMethod.invoke(requestManager, Uri.parse(url))
+                                } else {
+                                    chain.proceed()
+                                }
+                            }
+
+                            GlideResourceAction.Passthrough -> chain.proceed()
+                        }
+                    } catch (t: Throwable) {
+                        module.log(Log.WARN, TAG, "Glide android.resource intercept failed for $url: ${t.message}")
+                        chain.proceed()
+                    }
+                }
+            module.log(
+                Log.INFO,
+                TAG,
+                "hooked Glide RequestManager.load(String) (colorosAppIconFactory=${appIconFactoryMethod != null})"
+            )
+        } catch (t: Throwable) {
+            module.log(Log.WARN, TAG, "Glide RequestManager.load(String) hook failed: ${t.message}")
+        }
+    }
+
+    private fun findGlideLoadMethod(rmClass: Class<*>, paramType: Class<*>): Method? {
+        return rmClass.declaredMethods.firstOrNull { m ->
+            m.name == "load" &&
+                m.parameterCount == 1 &&
+                m.parameterTypes[0] == paramType &&
+                !m.isBridge &&
+                !m.isSynthetic
+        }?.apply { isAccessible = true }
+    }
+
+    private fun findColorOsAppIconFactory(cl: ClassLoader): Method? {
+        return try {
+            val helperClass = Class.forName(COLOROS_APP_ICON_HELPER_CLASS, false, cl)
+            helperClass.declaredMethods.firstOrNull { m ->
+                if (!Modifier.isStatic(m.modifiers) || m.parameterCount != 4) return@firstOrNull false
+                val p = m.parameterTypes
+                val paramsMatch = p[0] == Context::class.java &&
+                    p[1] == Int::class.javaPrimitiveType &&
+                    p[2] == String::class.java &&
+                    p[3] == String::class.java
+                if (!paramsMatch) return@firstOrNull false
+                val ret = m.returnType
+                if (ret.isPrimitive || ret == Any::class.java) return@firstOrNull false
+                ret.declaredConstructors.any { ctor ->
+                    val cp = ctor.parameterTypes
+                    cp.size == 4 &&
+                        cp[0] == String::class.java &&
+                        cp[1] == String::class.java &&
+                        cp[2] == Int::class.javaPrimitiveType &&
+                        cp[3] == Long::class.javaPrimitiveType
+                }
+            }?.apply { isAccessible = true }
+        } catch (_: Throwable) {
+            null
+        }
+    }
+
+    private fun resolveGlideResourceAction(
+        context: Context,
+        url: String,
+        ref: WidgetSpecMapper.AndroidResourceRef?
+    ): GlideResourceAction {
+        synchronized(glideResourceActionCache) {
+            glideResourceActionCache.get(url)?.let { return it }
+        }
+        if (ref == null) {
+            val action = GlideResourceAction.Passthrough
+            synchronized(glideResourceActionCache) {
+                glideResourceActionCache.put(url, action)
+            }
+            return action
+        }
+
+        val pm = context.packageManager
+        val appInfo = try {
+            pm.getApplicationInfo(ref.packageName, 0)
+        } catch (_: Throwable) {
+            // Do not cache transient/missing-package lookups.
+            return GlideResourceAction.Passthrough
+        }
+
+        val action = if (ref.resId == 0 || (ref.resId != null && ref.resId == appInfo.icon)) {
+            GlideResourceAction.AppIcon(ref.packageName)
+        } else {
+            val isXml = try {
+                val res = pm.getResourcesForApplication(appInfo)
+                val effectiveResId = ref.resId
+                    ?: res.getIdentifier(ref.resName, ref.resType, ref.packageName)
+                if (effectiveResId != 0) {
+                    val tv = TypedValue()
+                    res.getValue(effectiveResId, tv, true)
+                    tv.string?.toString()?.endsWith(".xml", ignoreCase = true) == true
+                } else {
+                    false
+                }
+            } catch (_: Throwable) {
+                false
+            }
+            if (isXml) GlideResourceAction.XmlUri else GlideResourceAction.Passthrough
+        }
+
+        synchronized(glideResourceActionCache) {
+            glideResourceActionCache.put(url, action)
+        }
+        return action
     }
 
     private fun findActivity(context: Context): Activity? {
