@@ -36,8 +36,8 @@ android {
         applicationId = "com.shelfenhance.coloros"
         minSdk = 31
         targetSdk = 37
-        versionCode = 101
-        versionName = "1.1.0"
+        versionCode = 102
+        versionName = "1.2.0"
 
         ndk {
             abiFilters += listOf("arm64-v8a")
