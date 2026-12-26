@@ -48,9 +48,9 @@ class MainActivity : ComponentActivity(), App.ServiceStateListener {
         enableEdgeToEdge()
 
         appVersionName = try {
-            packageManager.getPackageInfo(packageName, 0).versionName?.takeIf { it.isNotBlank() } ?: "1.1.0"
+            packageManager.getPackageInfo(packageName, 0).versionName?.takeIf { it.isNotBlank() } ?: "1.2.0"
         } catch (_: Throwable) {
-            "1.1.0"
+            "1.2.0"
         }
         prefs = PrefsBridge.resolveModulePrefs(this, App.mService)
         val initialDynamic = UiPrefs.isDynamicColorEnabled(this)

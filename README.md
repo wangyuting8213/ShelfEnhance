@@ -5,17 +5,15 @@
 通过现代 **libxposed API 102**，为 OPPO / OnePlus / Realme（ColorOS / OxygenOS）桌面负一屏（速览 / Shelf）解锁原生安卓小部件（`AppWidget`）支持。
 
 - **包名**：`com.shelfenhance.coloros`
-- **当前版本**：`v1.1.0`（`versionCode 101`）
+- **当前版本**：`v1.2.0`（`versionCode 102`）
 - **界面语言**：简体中文 / English（`values-en`）
 - **包体优化**：Release 构建启用 R8 代码优化/混淆 + 资源裁剪 + `arm64-v8a` 单架构 + DEFLATE `.dex` 压缩（包含按需懒加载的 DexKit 2.3.1 跨版本回退引擎）
 
 ## 效果预览 / Screenshots
 
-> 待补传实机截图。将对应图片放入 [`docs/screenshots/`](docs/screenshots/README.md) 后即可自动展示：
-
-| 负一屏原生小部件 | 卡片商店预览与图标修复 | M3E 设置主页 | 应用过滤页 |
-| :---: | :---: | :---: | :---: |
-| ![负一屏原生小部件](docs/screenshots/shelf-widgets.png) | ![卡片商店预览](docs/screenshots/card-store-preview.png) | ![M3E 设置主页](docs/screenshots/settings-m3e.png) | ![应用过滤页](docs/screenshots/app-filter.png) |
+| 卡片商店原生预览 | M3E 设置主页 | 应用过滤页 |
+| :---: | :---: | :---: |
+| ![卡片商店原生预览](docs/screenshots/card-store-preview.jpg) | ![M3E 设置主页](docs/screenshots/settings-m3e.jpg) | ![应用过滤页](docs/screenshots/app-filter.jpg) |
 
 ## 适用环境
 

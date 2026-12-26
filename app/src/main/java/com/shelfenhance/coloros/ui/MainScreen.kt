@@ -129,7 +129,7 @@ fun MainScreen(
     var guideExpanded by remember { mutableStateOf(false) }
     var showAboutSheet by remember { mutableStateOf(false) }
     var isRefreshing by remember { mutableStateOf(false) }
-    val displayVersion = state.versionName.ifBlank { "1.1.0" }
+    val displayVersion = state.versionName.ifBlank { "1.2.0" }
 
     val copyPackage: (String) -> Unit = { pkg ->
         clipboard.setText(AnnotatedString(pkg))
