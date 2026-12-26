@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "OplusAssistantWidgets"
+rootProject.name = "ShelfEnhance"
 include(":app")
