@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">负一屏原生小部件</string>
+    <string name="xposed_description">为 OPPO / OnePlus / ColorOS 负一屏（速览）解锁原生安卓小部件（AppWidget）支持，支持预览、添加、重新配置与高度调整。</string>
+</resources>
