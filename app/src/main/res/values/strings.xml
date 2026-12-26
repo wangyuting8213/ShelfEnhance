@@ -3,4 +3,90 @@
     <string name="app_name">负一屏增强</string>
     <string name="xposed_description">为 OPPO / OnePlus / ColorOS 负一屏（速览）提供增强功能：解锁原生安卓小部件（AppWidget）支持，支持预览、添加、重新配置与高度调整。作者：酷安@茶凉酒寒cc · Antigravity</string>
     <string name="author_attribution">作者：酷安@茶凉酒寒cc · Antigravity</string>
+
+    <string name="version_api_badge">v%1$s · API 102</string>
+    <string name="about_subtitle">v%1$s · libxposed API 102 · %2$s</string>
+    <string name="list_separator">、</string>
+
+    <!-- Status Hero Card -->
+    <string name="status_inactive_title">模块尚未在 LSPosed 中激活</string>
+    <string name="status_inactive_detail">请在 LSPosed 中启用「负一屏增强」，勾选作用域后重启目标应用。</string>
+    <string name="status_error_title">服务状态读取异常</string>
+    <string name="status_error_fallback">读取服务状态失败</string>
+    <string name="status_missing_scope_title">已激活 · 缺少作用域</string>
+    <string name="status_missing_scope_detail">缺少：%1$s</string>
+    <string name="status_active_title">模块已激活</string>
+    <string name="status_active_detail">作用域已就绪，设置实时同步</string>
+    <string name="action_request_scope">一键申请缺少的作用域</string>
+    <string name="action_requesting_scope">正在申请…</string>
+    <string name="snackbar_scope_approved">已授权作用域：%1$s，请重启目标应用生效</string>
+    <string name="snackbar_scope_failed">申请作用域失败：%1$s</string>
+    <string name="snackbar_scope_exception">申请作用域异常：%1$s</string>
+
+    <!-- Bento Metrics & Refresh -->
+    <string name="metric_enabled_apps_label">已启用应用 · 点击过滤</string>
+    <string name="metric_total_widgets_label">已检测小组件总数</string>
+    <string name="action_refresh_widgets">立即刷新负一屏小部件列表</string>
+    <string name="action_refreshing_widgets">正在刷新小部件列表…</string>
+    <string name="snackbar_refresh_sent">已发送刷新广播，请重新打开负一屏卡片商店查看</string>
+
+    <!-- Appearance & Theme -->
+    <string name="section_appearance">外观与主题</string>
+    <string name="setting_dynamic_color_title">Material You 动态取色</string>
+    <string name="setting_dynamic_color_subtitle">跟随系统壁纸自动取色 (Android 12+)</string>
+    <string name="setting_theme_palette_title">当前主题色板</string>
+    <string name="swatch_primary">主色 Primary</string>
+    <string name="swatch_secondary">辅色 Secondary</string>
+    <string name="swatch_tertiary">点缀色 Tertiary</string>
+    <string name="swatch_primary_container">主容器 PrimaryContainer</string>
+
+    <!-- Feature Settings -->
+    <string name="section_features">功能设置</string>
+    <string name="setting_enable_title">启用原生小组件解锁</string>
+    <string name="setting_enable_subtitle">向负一屏注入已安装的原生 AppWidget</string>
+    <string name="setting_multi_size_title">生成多尺寸变体</string>
+    <string name="setting_multi_size_subtitle">为可缩放组件提供 2×2 / 4×2 / 4×4 尺寸</string>
+    <string name="setting_include_system_title">包含系统应用小组件</string>
+    <string name="setting_include_system_subtitle">显示系统自带及预装应用的原生组件</string>
+    <string name="setting_include_hidden_title">包含隐藏小组件</string>
+    <string name="setting_include_hidden_subtitle">显示带 HIDE_FROM_PICKER 标记的组件（含调试项）</string>
+    <string name="setting_show_size_suffix_title">名称显示尺寸后缀</string>
+    <string name="setting_show_size_suffix_subtitle">在卡片名称后附加 (2×2) / (4×2) / (4×4)</string>
+
+    <!-- Usage Guide & About -->
+    <string name="guide_card_title">使用说明与作用域</string>
+    <string name="guide_card_collapse_hint">点击收起说明</string>
+    <string name="guide_card_expand_hint">点击展开配置步骤与一键复制包名</string>
+    <string name="guide_step_1">本版本基于现代 libxposed API 102，完整兼容 LSPosed API 调用保护。</string>
+    <string name="guide_step_2">在 LSPosed 中启用「负一屏增强」，并勾选以下作用域（点击可复制）：</string>
+    <string name="guide_step_3_bold">强制停止两个作用域并重启</string>
+    <string name="guide_step_3_rest">（或直接重启手机）以加载模块。</string>
+    <string name="guide_step_4">打开负一屏 → 右上角「+」→「全部卡片」，按应用分组添加原生安卓小部件。</string>
+    <string name="guide_step_5">已添加的小部件长按菜单支持「调整高度」（80–640 dp）与「重新配置」。</string>
+    <string name="guide_step_6">修改设置或应用过滤后通过 RemotePreferences 实时同步；必要时可点击上方刷新按钮。</string>
+    <string name="cd_about">使用说明与关于</string>
+    <string name="cd_copy">复制</string>
+    <string name="snackbar_copied_package">已复制包名：%1$s</string>
+
+    <!-- App Filter Screen -->
+    <string name="filter_title">应用过滤</string>
+    <string name="filter_subtitle_loaded">已启用 %1$d / %2$d 个应用</string>
+    <string name="filter_scanning">正在扫描本机原生小部件…</string>
+    <string name="filter_search_placeholder">搜索应用名称或包名…</string>
+    <string name="cd_back">返回</string>
+    <string name="cd_clear">清空</string>
+    <string name="filter_mode_all">全部</string>
+    <string name="filter_mode_user">用户应用</string>
+    <string name="filter_mode_system">系统应用</string>
+    <string name="filter_mode_excluded">已屏蔽</string>
+    <string name="filter_hint_enabled_means_visible">开启 = 显示在负一屏</string>
+    <string name="filter_batch_enable_all">全部开启</string>
+    <string name="filter_batch_disable_all">全部关闭</string>
+    <string name="snackbar_batch_enabled">已开启当前列表全部 %1$d 个应用</string>
+    <string name="snackbar_batch_disabled">已关闭当前列表全部 %1$d 个应用</string>
+    <string name="filter_empty_system_disabled">已在主页关闭「包含系统应用小组件」</string>
+    <string name="filter_empty_no_apps">未检测到可用小部件应用</string>
+    <string name="filter_empty_no_match">没有匹配的应用</string>
+    <string name="filter_widget_count_badge">%1$d 个小部件</string>
+    <string name="filter_system_badge">系统</string>
 </resources>

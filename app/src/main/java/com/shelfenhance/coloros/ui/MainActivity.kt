@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import com.shelfenhance.coloros.App
+import com.shelfenhance.coloros.R
 import com.shelfenhance.coloros.config.ModuleConfig
 import com.shelfenhance.coloros.core.WidgetFilterPolicy
 import com.shelfenhance.coloros.ui.theme.ShelfEnhanceTheme
@@ -37,6 +38,7 @@ class MainActivity : ComponentActivity(), App.ServiceStateListener {
     private var prefs: SharedPreferences? = null
     private var scannedProviders: List<WidgetFilterPolicy.ProviderDescriptor> = emptyList()
     private var scanFinished: Boolean = false
+    private var appVersionName: String = ""
 
     private var uiState by mutableStateOf(MainUiState())
     private var pendingSnackbar: ((String) -> Unit)? = null
@@ -45,9 +47,15 @@ class MainActivity : ComponentActivity(), App.ServiceStateListener {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
+        appVersionName = try {
+            packageManager.getPackageInfo(packageName, 0).versionName?.takeIf { it.isNotBlank() } ?: "1.1.0"
+        } catch (_: Throwable) {
+            "1.1.0"
+        }
         prefs = PrefsBridge.resolveModulePrefs(this, App.mService)
         val initialDynamic = UiPrefs.isDynamicColorEnabled(this)
         uiState = uiState.copy(
+            versionName = appVersionName,
             dynamicColor = initialDynamic,
             settings = readSettings(),
             serviceStatus = buildServiceStatus(App.mService)
@@ -149,6 +157,7 @@ class MainActivity : ComponentActivity(), App.ServiceStateListener {
             excludedPackages = excluded
         )
         uiState = uiState.copy(
+            versionName = appVersionName,
             dynamicColor = UiPrefs.isDynamicColorEnabled(this),
             serviceStatus = buildServiceStatus(service),
             settings = currentSettings,
@@ -185,7 +194,7 @@ class MainActivity : ComponentActivity(), App.ServiceStateListener {
             ServiceStatusUiState(
                 active = true,
                 frameworkLabel = "LSPosed · API 102",
-                errorMessage = t.message ?: "读取服务状态失败"
+                errorMessage = t.message ?: getString(R.string.status_error_fallback)
             )
         }
     }
@@ -200,8 +209,9 @@ class MainActivity : ComponentActivity(), App.ServiceStateListener {
                     runOnUiThread {
                         if (isFinishing || isDestroyed) return@runOnUiThread
                         uiState = uiState.copy(serviceStatus = buildServiceStatus(xposedService))
+                        val sep = getString(R.string.list_separator)
                         pendingSnackbar?.invoke(
-                            "已授权作用域：${approved.joinToString("、")}，请重启目标应用生效"
+                            getString(R.string.snackbar_scope_approved, approved.joinToString(sep))
                         )
                     }
                 }
@@ -210,13 +220,13 @@ class MainActivity : ComponentActivity(), App.ServiceStateListener {
                     runOnUiThread {
                         if (isFinishing || isDestroyed) return@runOnUiThread
                         uiState = uiState.copy(serviceStatus = buildServiceStatus(xposedService))
-                        pendingSnackbar?.invoke("申请作用域失败：$message")
+                        pendingSnackbar?.invoke(getString(R.string.snackbar_scope_failed, message))
                     }
                 }
             })
         } catch (t: Throwable) {
             uiState = uiState.copy(serviceStatus = buildServiceStatus(xposedService))
-            pendingSnackbar?.invoke("申请作用域异常：${t.message}")
+            pendingSnackbar?.invoke(getString(R.string.snackbar_scope_exception, t.message.orEmpty()))
         }
     }
 

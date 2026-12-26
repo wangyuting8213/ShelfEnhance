@@ -19,6 +19,8 @@ import com.shelfenhance.coloros.config.RemoteConfigReader
 import com.shelfenhance.coloros.core.ResyncCoalescer
 import com.shelfenhance.coloros.core.WidgetFilterPolicy
 import com.shelfenhance.coloros.core.WidgetSpecMapper
+import com.shelfenhance.coloros.xposed.symbols.UmsRepositorySymbols
+import com.shelfenhance.coloros.xposed.symbols.UmsSymbolResolver
 import java.lang.ref.WeakReference
 import java.lang.reflect.Constructor
 import java.lang.reflect.Field
@@ -35,18 +37,8 @@ import java.util.concurrent.locks.ReentrantLock
 object UmsOperationWidgetHook {
     private const val TAG = "OplusAssistantWidgets-UMS"
 
-    private const val REPO_CLASS =
-        "com.oplus.ums.card.configuration.widget.repository.OperationWidgetConfigRepository"
     private const val PO_CLASS =
         "com.oplus.ums.card.configuration.widget.data.OperationWidgetConfigPO"
-    private const val WRAPPER_CLASS =
-        "com.oplus.ums.card.configuration.widget.data.i"
-    private const val CONVERTER_CLASS =
-        "com.oplus.ums.card.configuration.data.convert.m"
-    private const val FEATURE_OPTION_CLASS =
-        "com.oplus.ums.card.common.variable.FeatureOption"
-    private const val WIDGET_MANAGER_COMPAT_CLASS =
-        "com.oplus.ums.card.configuration.widget.AppWidgetManagerCompat"
 
     private val syncLock = ReentrantLock()
     private val suppressEmit = ThreadLocal<Boolean>()
@@ -81,17 +73,25 @@ object UmsOperationWidgetHook {
     @Volatile
     private var prefChangeListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
 
-    fun install(module: XposedInterface, cl: ClassLoader, processName: String) {
+    fun install(
+        module: XposedInterface,
+        cl: ClassLoader,
+        processName: String,
+        appInfo: ApplicationInfo? = null
+    ) {
         module.log(Log.INFO, TAG, "install start in $processName")
-        hookFeatureOption(module, cl)
-        hookAppWidgetManagerCompat(module, cl)
-        hookRepository(module, cl)
+        val symbols = UmsSymbolResolver.resolve(module, cl, appInfo)
+        hookFeatureOption(module, symbols.featureOptionMethod)
+        hookAppWidgetManagerCompat(module, symbols.widgetManagerCompatMethod)
+        hookRepository(module, symbols.repository)
     }
 
-    private fun hookFeatureOption(module: XposedInterface, cl: ClassLoader) {
+    private fun hookFeatureOption(module: XposedInterface, method: Method?) {
+        if (method == null) {
+            module.log(Log.WARN, TAG, "FeatureOption method missing, hook skipped")
+            return
+        }
         try {
-            val clazz = Class.forName(FEATURE_OPTION_CLASS, false, cl)
-            val method = clazz.getDeclaredMethod("d")
             module.hook(method)
                 .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
                 .intercept { chain ->
@@ -101,25 +101,18 @@ object UmsOperationWidgetHook {
                         chain.proceed()
                     }
                 }
-            module.log(Log.INFO, TAG, "hooked FeatureOption.d()")
+            module.log(Log.INFO, TAG, "hooked ${method.declaringClass.name}.${method.name}()")
         } catch (t: Throwable) {
-            module.log(Log.WARN, TAG, "FeatureOption.d() hook skipped: ${t.message}")
+            module.log(Log.WARN, TAG, "FeatureOption hook skipped: ${t.message}")
         }
     }
 
-    private fun hookAppWidgetManagerCompat(module: XposedInterface, cl: ClassLoader) {
+    private fun hookAppWidgetManagerCompat(module: XposedInterface, method: Method?) {
+        if (method == null) {
+            module.log(Log.WARN, TAG, "AppWidgetManagerCompat method missing, hook skipped")
+            return
+        }
         try {
-            val clazz = Class.forName(WIDGET_MANAGER_COMPAT_CLASS, false, cl)
-            val method = clazz.declaredMethods.firstOrNull { m ->
-                m.parameterCount == 2 &&
-                    m.parameterTypes[0] == String::class.java &&
-                    m.parameterTypes[1] == UserHandle::class.java &&
-                    ArrayList::class.java.isAssignableFrom(m.returnType)
-            } ?: run {
-                module.log(Log.WARN, TAG, "AppWidgetManagerCompat.g() not found")
-                return
-            }
-
             module.hook(method)
                 .setExceptionMode(XposedInterface.ExceptionMode.PROTECTIVE)
                 .intercept { chain ->
@@ -164,37 +157,20 @@ object UmsOperationWidgetHook {
         return null
     }
 
-    private fun hookRepository(module: XposedInterface, cl: ClassLoader) {
-        val repoClass = try {
-            Class.forName(REPO_CLASS, false, cl)
-        } catch (t: Throwable) {
-            module.log(Log.INFO, TAG, "repo class not found in process: ${t.message}")
+    private fun hookRepository(module: XposedInterface, repoSymbols: UmsRepositorySymbols?) {
+        if (repoSymbols == null) {
+            module.log(Log.INFO, TAG, "UMS repository symbols unavailable, skipping repository hooks")
             return
         }
 
-        val poClass = Class.forName(PO_CLASS, false, cl)
-        val wrapperClass = Class.forName(WRAPPER_CLASS, false, cl)
-        val converterClass = Class.forName(CONVERTER_CLASS, false, cl)
-
-        val poConstructor = findPoConstructor(poClass)
-        val wrapperConstructor = findWrapperConstructor(wrapperClass, poClass)
-        val convertToRawMethod = findConvertToRawMethod(converterClass, poClass)
-        val emitMethod = findEmitMethod(repoClass)
-        val syncMethod = findSyncMethod(repoClass)
-        val cacheField = findMatchedCacheField(repoClass, wrapperClass)
-        val contextField = findContextLazyField(repoClass)
-
-        if (poConstructor == null || wrapperConstructor == null || convertToRawMethod == null ||
-            emitMethod == null || syncMethod == null || cacheField == null
-        ) {
-            module.log(
-                Log.ERROR,
-                TAG,
-                "missing reflection target: poCtor=$poConstructor, wrapCtor=$wrapperConstructor, " +
-                    "conv=$convertToRawMethod, emit=$emitMethod, sync=$syncMethod, cache=$cacheField"
-            )
-            return
-        }
+        val poClass = repoSymbols.poClass
+        val poConstructor = repoSymbols.poConstructor
+        val wrapperConstructor = repoSymbols.wrapperConstructor
+        val convertToRawMethod = repoSymbols.convertToRawMethod
+        val emitMethod = repoSymbols.emitMethod
+        val syncMethod = repoSymbols.syncMethod
+        val cacheField = repoSymbols.cacheField
+        val contextField = repoSymbols.contextField
 
         val emitInvoker = module.getInvoker(emitMethod).setType(XposedInterface.Invoker.Type.ORIGIN)
         val syncInvoker = module.getInvoker(syncMethod).setType(XposedInterface.Invoker.Type.Chain.FULL)
@@ -668,93 +644,6 @@ object UmsOperationWidgetHook {
             )
         }
         return WidgetSpecMapper.computeFingerprint(entries)
-    }
-
-    private fun findPoConstructor(poClass: Class<*>): Constructor<*>? {
-        return poClass.declaredConstructors.firstOrNull { ctor ->
-            val p = ctor.parameterTypes
-            p.size == 36 &&
-                p[0] == Int::class.javaPrimitiveType &&
-                p[1] == String::class.java &&
-                p[4] == Int::class.javaPrimitiveType &&
-                p[9] == Int::class.javaPrimitiveType &&
-                p[11] == String::class.java &&
-                p[12] == String::class.java &&
-                p[13] == Int::class.javaPrimitiveType &&
-                p[14] == Boolean::class.javaPrimitiveType &&
-                p[16] == Int::class.javaPrimitiveType &&
-                p[31] == Int::class.javaPrimitiveType &&
-                p[34] == Int::class.javaPrimitiveType
-        }?.apply { isAccessible = true }
-    }
-
-    private fun findWrapperConstructor(wrapperClass: Class<*>, poClass: Class<*>): Constructor<*>? {
-        return wrapperClass.declaredConstructors.firstOrNull { ctor ->
-            val p = ctor.parameterTypes
-            p.size == 2 && p[0] == poClass && p[1] == AppWidgetProviderInfo::class.java
-        }?.apply { isAccessible = true }
-    }
-
-    private fun findConvertToRawMethod(converterClass: Class<*>, poClass: Class<*>): Method? {
-        return converterClass.declaredMethods.firstOrNull { m ->
-            Modifier.isStatic(m.modifiers) &&
-                m.parameterCount == 1 &&
-                m.parameterTypes[0] == poClass
-        }?.apply { isAccessible = true }
-    }
-
-    private fun findEmitMethod(repoClass: Class<*>): Method? {
-        return repoClass.declaredMethods.firstOrNull { m ->
-            !Modifier.isStatic(m.modifiers) &&
-                m.parameterCount == 2 &&
-                List::class.java.isAssignableFrom(m.parameterTypes[0]) &&
-                m.parameterTypes[1] == Boolean::class.javaPrimitiveType &&
-                m.returnType == Void.TYPE
-        }?.apply { isAccessible = true }
-    }
-
-    private fun findSyncMethod(repoClass: Class<*>): Method? {
-        return repoClass.declaredMethods.firstOrNull { m ->
-            Modifier.isStatic(m.modifiers) &&
-                m.parameterCount == 3 &&
-                m.parameterTypes[0] == repoClass &&
-                m.parameterTypes[1] == Boolean::class.javaPrimitiveType &&
-                m.parameterTypes[2] == Int::class.javaPrimitiveType
-        }?.apply { isAccessible = true }
-    }
-
-    private fun findMatchedCacheField(repoClass: Class<*>, wrapperClass: Class<*>): Field? {
-        val byName = try {
-            repoClass.getDeclaredField("h").apply { isAccessible = true }
-        } catch (_: NoSuchFieldException) {
-            null
-        }
-        if (byName != null && CopyOnWriteArrayList::class.java.isAssignableFrom(byName.type)) {
-            return byName
-        }
-        val f26938h = try {
-            repoClass.getDeclaredField("f26938h").apply { isAccessible = true }
-        } catch (_: NoSuchFieldException) {
-            null
-        }
-        if (f26938h != null && CopyOnWriteArrayList::class.java.isAssignableFrom(f26938h.type)) {
-            return f26938h
-        }
-        // Fallback: match generic type parameter containing wrapper class name.
-        return repoClass.declaredFields.firstOrNull { f ->
-            CopyOnWriteArrayList::class.java.isAssignableFrom(f.type) &&
-                f.genericType.toString().contains(wrapperClass.name)
-        }?.apply { isAccessible = true }
-    }
-
-    private fun findContextLazyField(repoClass: Class<*>): Field? {
-        for (name in listOf("f26931a", "a")) {
-            try {
-                return repoClass.getDeclaredField(name).apply { isAccessible = true }
-            } catch (_: NoSuchFieldException) {
-            }
-        }
-        return null
     }
 
     private fun resolveRepoContext(repo: Any, contextField: Field?): Context? {

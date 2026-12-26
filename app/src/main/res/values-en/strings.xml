@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ShelfEnhance</string>
+    <string name="xposed_description">Unlock native Android AppWidgets in OPPO / OnePlus / Realme ColorOS &amp; OxygenOS Shelf (minus-one screen), with preview, reconfiguration, and height adjustment. By Coolapk@茶凉酒寒cc · Antigravity</string>
+    <string name="author_attribution">By Coolapk@茶凉酒寒cc · Antigravity</string>
+
+    <string name="version_api_badge">v%1$s · API 102</string>
+    <string name="about_subtitle">v%1$s · libxposed API 102 · %2$s</string>
+    <string name="list_separator">, </string>
+
+    <!-- Status Hero Card -->
+    <string name="status_inactive_title">Module Not Activated</string>
+    <string name="status_inactive_detail">Enable ShelfEnhance in LSPosed, select the required scopes, then restart the target apps.</string>
+    <string name="status_error_title">Failed to Read Service Status</string>
+    <string name="status_error_fallback">Unable to read Xposed service state</string>
+    <string name="status_missing_scope_title">Active · Missing Scopes</string>
+    <string name="status_missing_scope_detail">Missing: %1$s</string>
+    <string name="status_active_title">Module Active</string>
+    <string name="status_active_detail">Scopes ready, settings sync in real time</string>
+    <string name="action_request_scope">Request Missing Scopes</string>
+    <string name="action_requesting_scope">Requesting…</string>
+    <string name="snackbar_scope_approved">Scopes granted: %1$s. Restart target apps to apply.</string>
+    <string name="snackbar_scope_failed">Scope request failed: %1$s</string>
+    <string name="snackbar_scope_exception">Scope request error: %1$s</string>
+
+    <!-- Bento Metrics & Refresh -->
+    <string name="metric_enabled_apps_label">Enabled apps · Tap to filter</string>
+    <string name="metric_total_widgets_label">Detected widgets</string>
+    <string name="action_refresh_widgets">Refresh Shelf Widget List</string>
+    <string name="action_refreshing_widgets">Refreshing widget list…</string>
+    <string name="snackbar_refresh_sent">Refresh broadcast sent. Reopen the card store to view updates.</string>
+
+    <!-- Appearance & Theme -->
+    <string name="section_appearance">Appearance &amp; Theme</string>
+    <string name="setting_dynamic_color_title">Material You Dynamic Color</string>
+    <string name="setting_dynamic_color_subtitle">Match system wallpaper colors automatically (Android 12+)</string>
+    <string name="setting_theme_palette_title">Active Color Palette</string>
+    <string name="swatch_primary">Primary</string>
+    <string name="swatch_secondary">Secondary</string>
+    <string name="swatch_tertiary">Tertiary</string>
+    <string name="swatch_primary_container">Primary Container</string>
+
+    <!-- Feature Settings -->
+    <string name="section_features">Features</string>
+    <string name="setting_enable_title">Enable Native Widgets</string>
+    <string name="setting_enable_subtitle">Inject installed Android AppWidgets into the minus-one screen</string>
+    <string name="setting_multi_size_title">Generate Multi-Size Variants</string>
+    <string name="setting_multi_size_subtitle">Offer 2×2, 4×2, and 4×4 options for resizable widgets</string>
+    <string name="setting_include_system_title">Include System App Widgets</string>
+    <string name="setting_include_system_subtitle">Show native widgets from preinstalled and system apps</string>
+    <string name="setting_include_hidden_title">Include Hidden Widgets</string>
+    <string name="setting_include_hidden_subtitle">Show widgets marked HIDE_FROM_PICKER (including debug items)</string>
+    <string name="setting_show_size_suffix_title">Show Size Suffix in Title</string>
+    <string name="setting_show_size_suffix_subtitle">Append (2×2) / (4×2) / (4×4) to widget card names</string>
+
+    <!-- Usage Guide & About -->
+    <string name="guide_card_title">Usage Guide &amp; Scopes</string>
+    <string name="guide_card_collapse_hint">Tap to collapse instructions</string>
+    <string name="guide_card_expand_hint">Tap to expand setup steps &amp; copy scope packages</string>
+    <string name="guide_step_1">Built on modern libxposed API 102 with full LSPosed API call protection support.</string>
+    <string name="guide_step_2">Enable ShelfEnhance in LSPosed and select these scopes (tap to copy):</string>
+    <string name="guide_step_3_bold">Force stop both target apps</string>
+    <string name="guide_step_3_rest"> (or reboot your device) so the hooks load.</string>
+    <string name="guide_step_4">Open Shelf → tap \"+\" → \"All cards\" to browse and add native AppWidgets grouped by app.</string>
+    <string name="guide_step_5">Long-press an added widget to access \"Adjust height\" (80–640 dp) and \"Reconfigure\".</string>
+    <string name="guide_step_6">Changes sync in real time via RemotePreferences; tap Refresh above if updates are delayed.</string>
+    <string name="cd_about">Guide and about</string>
+    <string name="cd_copy">Copy</string>
+    <string name="snackbar_copied_package">Copied package: %1$s</string>
+
+    <!-- App Filter Screen -->
+    <string name="filter_title">App Filter</string>
+    <string name="filter_subtitle_loaded">%1$d / %2$d apps enabled</string>
+    <string name="filter_scanning">Scanning installed native widgets…</string>
+    <string name="filter_search_placeholder">Search app name or package…</string>
+    <string name="cd_back">Back</string>
+    <string name="cd_clear">Clear</string>
+    <string name="filter_mode_all">All</string>
+    <string name="filter_mode_user">User Apps</string>
+    <string name="filter_mode_system">System Apps</string>
+    <string name="filter_mode_excluded">Hidden</string>
+    <string name="filter_hint_enabled_means_visible">ON = visible in Shelf</string>
+    <string name="filter_batch_enable_all">Enable All</string>
+    <string name="filter_batch_disable_all">Disable All</string>
+    <string name="snackbar_batch_enabled">Enabled %1$d apps in the current list</string>
+    <string name="snackbar_batch_disabled">Disabled %1$d apps in the current list</string>
+    <string name="filter_empty_system_disabled">\"Include System App Widgets\" is turned off on the home screen</string>
+    <string name="filter_empty_no_apps">No compatible widget apps detected</string>
+    <string name="filter_empty_no_match">No matching apps</string>
+    <string name="filter_widget_count_badge">%1$d widgets</string>
+    <string name="filter_system_badge">System</string>
+</resources>
